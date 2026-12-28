@@ -1,0 +1,21 @@
+# Atualizações do piloto Android
+
+O canal de distribuição é a [última versão estável](https://github.com/lucasccgomes/fiocodex/releases/latest). O aplicativo consulta o GitHub público sem enviar a sessão do FioCodex. A verificação periódica depende de rede e do agendamento do Android. Economia de bateria, fechamento forçado e falta de conexão podem atrasar a instalação.
+
+O Android pode solicitar a permissão de instalar apps desta fonte. Nesse caso, confira o nome FioCodex, autorize apenas essa fonte e volte ao aplicativo. Mantenha as notificações ligadas para receber pedidos de confirmação. Para retirar a autorização, abra as configurações do Android e procure por **Instalar apps desconhecidos**.
+
+O [PackageInstaller do Android](https://developer.android.com/reference/android/content/pm/PackageInstaller.SessionParams#setRequireUserAction(int)) decide se exige confirmação. Uma atualização substitui o aplicativo mantendo os dados locais. Se a sessão do servidor expirar, será necessário renovar a autenticação. Não desinstale para atualizar.
+
+## Publicação pelo responsável
+
+1. Incremente versionCode e versionName, revise o código e atualize o histórico. Envie a main e valide os testes.
+2. Use o computador de assinatura com Java 17, Android SDK, Gradle e GitHub CLI autenticado. Defina ANDROID_HOME, GRADLE (caminho do executável, se necessário) e FIO_CERT_SHA256 (impressão SHA-256 do certificado de confiança em hexadecimal minúsculo). Confira a impressão a partir do APK anterior de confiança usando apksigner verify --print-certs.
+3. Execute na raiz do repositório, substituindo a versão e o arquivo de notas.
+
+```sh
+infrastructure/publish-android.sh v0.1.3 /caminho/notas.md
+```
+
+O script publica uma release com o APK assinado. Um push comum não distribui versões em desenvolvimento. A chave do piloto é a mesma chave local usada na primeira compilação de depuração, para preservar os vínculos existentes. A compilação distribuída é release, sem depuração. Proteja a chave original e mantenha cópia privada segura. Uma nova chave de depuração, mesmo com o mesmo nome, não é compatível. Antes de distribuir fora do piloto, planeje uma chave de produção dedicada e a migração de assinatura.
+
+Nunca envie keystores, senhas, tokens ou arquivos de configuração do servidor ao repositório ou aos anexos da release.

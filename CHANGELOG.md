@@ -1,5 +1,13 @@
 # Histórico
 
+## 0.1.3 piloto
+
+- Primeira versão distribuída pelo canal automático do GitHub. Mantém o certificado original e desativa a depuração.
+
+## 0.1.2 piloto local
+
+- Gemini implementou o agendamento, o download e a instalação com PackageInstaller. Codex integrou o atualizador, adicionou filtros de versão e origem, testes e o processo de publicação.
+
 ## 0.1.1 piloto
 
 - Gemini implementou o diálogo Android do Cloudflare Access. Codex integrou a sessão ao cliente HTTP e ao WebSocket e adicionou testes de origem, redirecionamento e cookies.

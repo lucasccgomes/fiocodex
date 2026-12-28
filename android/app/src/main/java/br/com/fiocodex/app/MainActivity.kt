@@ -23,6 +23,7 @@ class MainActivity : FragmentActivity() {
 
     override fun onStart() {
         super.onStart()
+        br.com.fiocodex.app.update.AppUpdates.schedule(applicationContext)
         viewModel.startRealtimeSync()
     }
 

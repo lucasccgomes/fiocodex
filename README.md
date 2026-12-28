@@ -32,6 +32,8 @@ PGDATABASE=fio_test python -m unittest discover -v
 
 ## Android
 
+Consulte as [atualizações do piloto](docs/atualizacoes.md). O canal estável distribui APKs assinados nas [releases](https://github.com/lucasccgomes/fiocodex/releases/latest).
+
 O [cliente Android](android/README.md) usa Kotlin e Jetpack Compose. Para experimentar o fluxo sem servidor, selecione **Abrir modo demonstrativo** na tela de pareamento. Os dados dessa sessão são simulados. O tema segue o sistema ou pode ser fixado em claro ou escuro.
 
 O APK de depuração exige Android 9 ou superior. Compile no diretório android com Java 17, Gradle 9.4.1 e a plataforma Android 37.

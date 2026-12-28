@@ -1,0 +1,644 @@
+package br.com.fiocodex.app.update
+
+import br.com.fiocodex.app.BuildConfig
+import android.Manifest
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageInfo
+import android.content.pm.PackageInstaller
+import android.content.pm.PackageManager
+import android.content.pm.SigningInfo
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import androidx.work.Constraints
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.json.JSONObject
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.io.IOException
+import java.security.MessageDigest
+import java.util.Locale
+import java.util.concurrent.TimeUnit
+
+object AppUpdates {
+    internal const val RELEASES_LATEST_URL =
+        "https://api.github.com/repos/lucasccgomes/fiocodex/releases/latest"
+    internal const val MAX_APK_BYTES = 150L * 1024L * 1024L
+    internal const val MAX_REDIRECTS = 5
+    internal const val PERIODIC_WORK_NAME = "fiocodex_periodic_app_update"
+    internal const val IMMEDIATE_WORK_NAME = "fiocodex_immediate_app_update"
+    internal const val CHANNEL_UPDATES = "fiocodex_updates"
+    internal const val NOTIF_PERMISSION_ID = 41001
+    internal const val NOTIF_USER_ACTION_ID = 41002
+    internal const val ACTION_INSTALL_STATUS = "br.com.fiocodex.app.update.INSTALL_STATUS"
+    internal const val PREFS_NAME = "fiocodex_update_state"
+    internal const val KEY_PENDING_APK_PATH = "pending_apk_path"
+    internal const val KEY_PENDING_VERSION_CODE = "pending_version_code"
+    internal const val KEY_ACTIVE_SESSION_ID = "active_session_id"
+
+    private val SEMVER_TAG_REGEX = Regex("^v\\d+\\.\\d+\\.\\d+$")
+
+    private val ALLOWED_GITHUB_HOSTS = setOf(
+        "api.github.com",
+        "github.com",
+        "objects.githubusercontent.com",
+        "release-assets.githubusercontent.com",
+        "uploads.github.com"
+    )
+
+    fun schedule(context: Context) {
+        val appContext = context.applicationContext
+        ensureNotificationChannel(appContext)
+
+        val constraints = Constraints.Builder()
+            .setRequiredNetworkType(NetworkType.CONNECTED)
+            .build()
+
+        val periodicRequest = PeriodicWorkRequestBuilder<AppUpdateWorker>(6, TimeUnit.HOURS)
+            .setInitialDelay(6, TimeUnit.HOURS)
+            .setConstraints(constraints)
+            .build()
+
+        val workManager = WorkManager.getInstance(appContext)
+        workManager.enqueueUniquePeriodicWork(
+            PERIODIC_WORK_NAME,
+            ExistingPeriodicWorkPolicy.KEEP,
+            periodicRequest
+        )
+
+        val immediateRequest = OneTimeWorkRequestBuilder<AppUpdateWorker>()
+            .setConstraints(constraints)
+            .build()
+
+        workManager.enqueueUniqueWork(
+            IMMEDIATE_WORK_NAME,
+            ExistingWorkPolicy.KEEP,
+            immediateRequest
+        )
+    }
+
+    internal fun isValidReleaseTag(tag: String): Boolean = SEMVER_TAG_REGEX.matches(tag.trim())
+
+    internal fun newer(tag: String, installed: String): Boolean {
+        if (!isValidReleaseTag(tag)) return false
+        val next = tag.drop(1).split('.').map { it.toIntOrNull() ?: return false }
+        val current = installed.split('.').map { it.toIntOrNull() ?: return false }
+        if (current.size != 3) return false
+        for (i in 0..2) if (next[i] != current[i]) return next[i] > current[i]
+        return false
+    }
+
+    internal fun expectedAssetName(tag: String): String = "FioCodex-${tag.trim()}.apk"
+
+    internal fun isAllowedGitHubUrl(url: HttpUrl?): Boolean {
+        if (url == null || !url.isHttps || url.port != 443 || url.username.isNotEmpty() || url.password.isNotEmpty()) return false
+        val host = url.host.lowercase(Locale.US)
+        return host in ALLOWED_GITHUB_HOSTS
+    }
+
+    internal fun createHttpClient(): OkHttpClient = OkHttpClient.Builder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(60, TimeUnit.SECONDS)
+        .writeTimeout(30, TimeUnit.SECONDS)
+        .followRedirects(false)
+        .followSslRedirects(false)
+        .build()
+
+    internal fun executeWithRestrictedRedirects(
+        client: OkHttpClient,
+        initialUrl: String,
+        acceptHeader: String
+    ): okhttp3.Response {
+        var currentUrl = initialUrl.toHttpUrlOrNull()
+            ?: throw IOException("URL de atualização inválida.")
+        var redirects = 0
+
+        while (true) {
+            if (!isAllowedGitHubUrl(currentUrl)) {
+                throw SecurityException("Redirecionamento fora dos domínios HTTPS permitidos do GitHub.")
+            }
+
+            val request = Request.Builder()
+                .url(currentUrl)
+                .get()
+                .header("Accept", acceptHeader)
+                .header("User-Agent", "FioCodex-Android-Updater")
+                .build()
+
+            val response = client.newCall(request).execute()
+            val code = response.code
+            if (code in setOf(301, 302, 303, 307, 308)) {
+                val location = response.header("Location")
+                response.close()
+                if (location.isNullOrBlank() || redirects >= MAX_REDIRECTS) {
+                    throw IOException("Redirecionamento inválido ou excessivo.")
+                }
+                currentUrl = currentUrl.resolve(location)
+                    ?: throw IOException("Destino de redirecionamento inválido.")
+                redirects++
+                continue
+            }
+            return response
+        }
+    }
+
+    internal fun validateDownloadedApk(context: Context, apkFile: File): Long? {
+        if (!apkFile.isFile || apkFile.length() <= 0L || apkFile.length() > MAX_APK_BYTES) {
+            return null
+        }
+
+        val pm = context.packageManager
+        val installedInfo = getInstalledPackageInfo(pm, context.packageName) ?: return null
+        val archiveInfo = getArchivePackageInfo(pm, apkFile.absolutePath) ?: return null
+
+        if (archiveInfo.packageName != context.packageName || apkFile.name != expectedAssetName("v${archiveInfo.versionName}")) {
+            return null
+        }
+        val installedVersion = installedInfo.longVersionCode
+        val candidateVersion = archiveInfo.longVersionCode
+        if (candidateVersion <= installedVersion) {
+            return null
+        }
+
+        val installedSigners = extractSignerDigests(installedInfo.signingInfo)
+        val archiveSigners = extractSignerDigests(archiveInfo.signingInfo)
+        if (installedSigners.isEmpty() || installedSigners != archiveSigners) {
+            return null
+        }
+
+        return candidateVersion
+    }
+
+    internal fun commitUpdateSession(context: Context, apkFile: File, versionCode: Long): Boolean {
+        val installer = context.packageManager.packageInstaller
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+        val activeId = prefs.getInt(KEY_ACTIVE_SESSION_ID, -1)
+        if (activeId != -1) {
+            val existing = installer.getSessionInfo(activeId)
+            if (existing != null && existing.isActive) {
+                return true
+            }
+            abandonSessionQuietly(installer, activeId)
+            prefs.edit().remove(KEY_ACTIVE_SESSION_ID).apply()
+        }
+
+        cleanupStaleSessions(installer)
+
+        var sessionId = -1
+        var session: PackageInstaller.Session? = null
+        return try {
+            val params = PackageInstaller.SessionParams(
+                PackageInstaller.SessionParams.MODE_FULL_INSTALL
+            ).apply {
+                setAppPackageName(context.packageName)
+                setSize(apkFile.length())
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+                }
+            }
+
+            sessionId = installer.createSession(params)
+            prefs.edit()
+                .putInt(KEY_ACTIVE_SESSION_ID, sessionId)
+                .putString(KEY_PENDING_APK_PATH, apkFile.absolutePath)
+                .putLong(KEY_PENDING_VERSION_CODE, versionCode)
+                .apply()
+
+            val opened = installer.openSession(sessionId)
+            session = opened
+            FileInputStream(apkFile).use { input ->
+                opened.openWrite("base.apk", 0L, apkFile.length()).use { output ->
+                    val buffer = ByteArray(64 * 1024)
+                    var total = 0L
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read == -1) break
+                        total += read
+                        if (total > MAX_APK_BYTES) {
+                            throw IOException("APK excede limite máximo permitido.")
+                        }
+                        output.write(buffer, 0, read)
+                    }
+                    opened.fsync(output)
+                }
+            }
+
+            val callbackIntent = Intent(context, AppUpdateStatusReceiver::class.java).apply {
+                action = ACTION_INSTALL_STATUS
+            }
+            val pendingIntentFlags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
+            val statusIntent = PendingIntent.getBroadcast(
+                context,
+                sessionId,
+                callbackIntent,
+                pendingIntentFlags
+            )
+
+            opened.commit(statusIntent.intentSender)
+            opened.close()
+            session = null
+            true
+        } catch (_: Exception) {
+            runCatching { session?.abandon() }
+            runCatching { session?.close() }
+            if (sessionId != -1) {
+                abandonSessionQuietly(installer, sessionId)
+            }
+            clearPendingState(context, deleteFile = false)
+            false
+        }
+    }
+
+    internal fun cleanupStaleSessions(installer: PackageInstaller) {
+        runCatching {
+            installer.mySessions.forEach { info ->
+                if (!info.isActive) {
+                    abandonSessionQuietly(installer, info.sessionId)
+                }
+            }
+        }
+    }
+
+    internal fun abandonSessionQuietly(installer: PackageInstaller, sessionId: Int) {
+        if (sessionId < 0) return
+        runCatching { installer.abandonSession(sessionId) }
+    }
+
+    internal fun clearPendingState(context: Context, deleteFile: Boolean) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val path = prefs.getString(KEY_PENDING_APK_PATH, null)
+        if (deleteFile && !path.isNullOrBlank()) {
+            runCatching { File(path).delete() }
+        }
+        prefs.edit()
+            .remove(KEY_PENDING_APK_PATH)
+            .remove(KEY_PENDING_VERSION_CODE)
+            .remove(KEY_ACTIVE_SESSION_ID)
+            .apply()
+    }
+
+    internal fun savePendingForPermission(context: Context, apkFile: File, versionCode: Long) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_PENDING_APK_PATH, apkFile.absolutePath)
+            .putLong(KEY_PENDING_VERSION_CODE, versionCode)
+            .apply()
+    }
+
+    internal fun getPendingApkIfValid(context: Context): Pair<File, Long>? {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val path = prefs.getString(KEY_PENDING_APK_PATH, null) ?: return null
+        val file = File(path)
+        val validVersion = validateDownloadedApk(context, file) ?: run {
+            clearPendingState(context, deleteFile = true)
+            return null
+        }
+        return file to validVersion
+    }
+
+    internal fun ensureNotificationChannel(context: Context) {
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val channel = NotificationChannel(
+            CHANNEL_UPDATES,
+            "Atualizações do FioCodex",
+            NotificationManager.IMPORTANCE_DEFAULT
+        ).apply {
+            description = "Avisos para confirmar ou concluir atualizações do aplicativo."
+            lockscreenVisibility = NotificationCompat.VISIBILITY_PRIVATE
+        }
+        manager.createNotificationChannel(channel)
+    }
+
+    internal fun notifyInstallPermissionNeeded(context: Context) {
+        if (!canPostNotifications(context)) return
+        ensureNotificationChannel(context)
+
+        val settingsIntent = Intent(
+            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+            Uri.parse("package:${context.packageName}")
+        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            NOTIF_PERMISSION_ID,
+            settingsIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val notification = NotificationCompat.Builder(context, CHANNEL_UPDATES)
+            .setSmallIcon(android.R.drawable.stat_sys_download_done)
+            .setContentTitle("Atualização do FioCodex pronta")
+            .setContentText("Toque para permitir instalação de atualizações do aplicativo.")
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setAutoCancel(true)
+            .setContentIntent(pendingIntent)
+            .build()
+
+        runCatching {
+            NotificationManagerCompat.from(context).notify(NOTIF_PERMISSION_ID, notification)
+        }
+    }
+
+    internal fun notifyUserActionRequired(context: Context, confirmIntent: Intent) {
+        if (!canPostNotifications(context)) return
+        ensureNotificationChannel(context)
+
+        val safeIntent = Intent(confirmIntent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            NOTIF_USER_ACTION_ID,
+            safeIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val notification = NotificationCompat.Builder(context, CHANNEL_UPDATES)
+            .setSmallIcon(android.R.drawable.stat_sys_download_done)
+            .setContentTitle("Confirmar atualização do FioCodex")
+            .setContentText("Toque para autorizar a instalação da nova versão.")
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setAutoCancel(true)
+            .setContentIntent(pendingIntent)
+            .build()
+
+        runCatching {
+            NotificationManagerCompat.from(context).notify(NOTIF_USER_ACTION_ID, notification)
+        }
+    }
+
+    internal fun cancelUpdateNotifications(context: Context) {
+        val manager = NotificationManagerCompat.from(context)
+        manager.cancel(NOTIF_PERMISSION_ID)
+        manager.cancel(NOTIF_USER_ACTION_ID)
+    }
+
+    private fun canPostNotifications(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return true
+        return ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.POST_NOTIFICATIONS
+        ) == PackageManager.PERMISSION_GRANTED
+    }
+
+    @Suppress("DEPRECATION")
+    private fun getInstalledPackageInfo(pm: PackageManager, packageName: String): PackageInfo? {
+        return runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.getPackageInfo(
+                    packageName,
+                    PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong())
+                )
+            } else {
+                pm.getPackageInfo(packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+            }
+        }.getOrNull()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun getArchivePackageInfo(pm: PackageManager, apkPath: String): PackageInfo? {
+        return runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.getPackageArchiveInfo(
+                    apkPath,
+                    PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong())
+                )
+            } else {
+                pm.getPackageArchiveInfo(apkPath, PackageManager.GET_SIGNING_CERTIFICATES)
+            }
+        }.getOrNull()
+    }
+
+    private fun extractSignerDigests(signingInfo: SigningInfo?): Set<String> {
+        if (signingInfo == null) return emptySet()
+        val signatures = signingInfo.apkContentsSigners ?: return emptySet()
+        val md = MessageDigest.getInstance("SHA-256")
+        return signatures.map { sig ->
+            md.reset()
+            md.digest(sig.toByteArray()).joinToString("") { "%02x".format(it) }
+        }.toSet()
+    }
+}
+
+class AppUpdateWorker(
+    appContext: Context,
+    workerParams: WorkerParameters
+) : CoroutineWorker(appContext, workerParams) {
+
+    companion object {
+        private val running = java.util.concurrent.atomic.AtomicBoolean()
+    }
+
+    override suspend fun doWork(): Result {
+        if (!running.compareAndSet(false, true)) return Result.success()
+        return try { checkUpdate() } finally { running.set(false) }
+    }
+
+    private suspend fun checkUpdate(): Result = withContext(Dispatchers.IO) {
+        val context = applicationContext
+        val prefs = context.getSharedPreferences(AppUpdates.PREFS_NAME, Context.MODE_PRIVATE)
+        val active = prefs.getInt(AppUpdates.KEY_ACTIVE_SESSION_ID, -1)
+        if (active >= 0 && context.packageManager.packageInstaller.getSessionInfo(active)?.let {
+                Build.VERSION.SDK_INT < 29 || it.isCommitted
+            } == true)
+            return@withContext Result.success()
+        val pending = AppUpdates.getPendingApkIfValid(context)
+        if (pending != null) {
+            val (cachedApk, cachedVersion) = pending
+            if (context.packageManager.canRequestPackageInstalls()) {
+                AppUpdates.cancelUpdateNotifications(context)
+                val committed = AppUpdates.commitUpdateSession(context, cachedApk, cachedVersion)
+                return@withContext if (committed) Result.success() else Result.retry()
+            }
+        }
+
+        val client = AppUpdates.createHttpClient()
+        try {
+            val releaseJson = fetchLatestReleaseJson(client) ?: return@withContext Result.retry()
+            val tagName = releaseJson.optString("tag_name", "").trim()
+            if (!AppUpdates.newer(tagName, BuildConfig.VERSION_NAME) || releaseJson.optBoolean("prerelease") || releaseJson.optBoolean("draft")) {
+                return@withContext Result.success()
+            }
+
+            val expectedAsset = AppUpdates.expectedAssetName(tagName)
+            val assets = releaseJson.optJSONArray("assets") ?: return@withContext Result.success()
+            var downloadUrl: String? = null
+            var declaredSize = -1L
+
+            for (i in 0 until assets.length()) {
+                val asset = assets.optJSONObject(i) ?: continue
+                if (asset.optString("name", "") == expectedAsset) {
+                    val url = asset.optString("browser_download_url", "").trim()
+                    val size = asset.optLong("size", -1L)
+                    if (url.isNotBlank()) {
+                        downloadUrl = url
+                        declaredSize = size
+                        break
+                    }
+                }
+            }
+
+            if (downloadUrl.isNullOrBlank()) {
+                return@withContext Result.success()
+            }
+            if (downloadUrl != "https://github.com/lucasccgomes/fiocodex/releases/download/$tagName/$expectedAsset" ||
+                declaredSize !in 1..AppUpdates.MAX_APK_BYTES) {
+                return@withContext Result.success()
+            }
+
+            val updatesDir = File(context.cacheDir, "updates").apply { mkdirs() }
+            val tempFile = File(updatesDir, "$expectedAsset.part")
+            val targetFile = File(updatesDir, expectedAsset)
+
+            if (tempFile.exists()) {
+                tempFile.delete()
+            }
+
+            if (!targetFile.exists() || AppUpdates.validateDownloadedApk(context, targetFile) == null) {
+                if (targetFile.exists()) targetFile.delete()
+                val downloaded = downloadApk(client, downloadUrl, tempFile)
+                if (!downloaded || tempFile.length() != declaredSize) {
+                    tempFile.delete()
+                    return@withContext Result.retry()
+                }
+                if (!tempFile.renameTo(targetFile)) {
+                    tempFile.delete()
+                    return@withContext Result.retry()
+                }
+            }
+
+            val validatedVersion = AppUpdates.validateDownloadedApk(context, targetFile)
+            if (validatedVersion == null) {
+                targetFile.delete()
+                AppUpdates.clearPendingState(context, deleteFile = false)
+                return@withContext Result.success()
+            }
+
+            if (!context.packageManager.canRequestPackageInstalls()) {
+                AppUpdates.savePendingForPermission(context, targetFile, validatedVersion)
+                AppUpdates.notifyInstallPermissionNeeded(context)
+                return@withContext Result.success()
+            }
+
+            AppUpdates.cancelUpdateNotifications(context)
+            val committed = AppUpdates.commitUpdateSession(context, targetFile, validatedVersion)
+            if (committed) Result.success() else Result.retry()
+        } catch (_: SecurityException) {
+            Result.failure()
+        } catch (_: IOException) {
+            Result.retry()
+        } catch (_: Exception) {
+            Result.failure()
+        }
+    }
+
+    private fun fetchLatestReleaseJson(client: OkHttpClient): JSONObject? {
+        AppUpdates.executeWithRestrictedRedirects(
+            client = client,
+            initialUrl = AppUpdates.RELEASES_LATEST_URL,
+            acceptHeader = "application/vnd.github+json"
+        ).use { response ->
+            if (response.code == 404) return JSONObject()
+            if (!response.isSuccessful) return null
+            val body = response.body?.string().orEmpty()
+            if (body.isBlank()) return null
+            return runCatching { JSONObject(body) }.getOrNull()
+        }
+    }
+
+    private fun downloadApk(client: OkHttpClient, url: String, destFile: File): Boolean {
+        AppUpdates.executeWithRestrictedRedirects(
+            client = client,
+            initialUrl = url,
+            acceptHeader = "application/octet-stream"
+        ).use { response ->
+            if (!response.isSuccessful) return false
+            val contentLength = response.body?.contentLength() ?: -1L
+            if (contentLength > AppUpdates.MAX_APK_BYTES) return false
+
+            val inputStream = response.body?.byteStream() ?: return false
+            FileOutputStream(destFile).use { output ->
+                val buffer = ByteArray(64 * 1024)
+                var totalBytes = 0L
+                while (true) {
+                    val read = inputStream.read(buffer)
+                    if (read == -1) break
+                    totalBytes += read
+                    if (totalBytes > AppUpdates.MAX_APK_BYTES) {
+                        return false
+                    }
+                    output.write(buffer, 0, read)
+                }
+                output.flush()
+            }
+            return destFile.length() > 0L
+        }
+    }
+}
+
+class AppUpdateStatusReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent?) {
+        if (intent?.action != AppUpdates.ACTION_INSTALL_STATUS) return
+
+        val status = intent.getIntExtra(
+            PackageInstaller.EXTRA_STATUS,
+            PackageInstaller.STATUS_FAILURE
+        )
+        val sessionId = intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1)
+        val installer = context.packageManager.packageInstaller
+
+        when (status) {
+            PackageInstaller.STATUS_PENDING_USER_ACTION -> {
+                val confirmIntent = extractConfirmIntent(intent)
+                if (confirmIntent != null) {
+                    AppUpdates.notifyUserActionRequired(context, confirmIntent)
+                } else {
+                    AppUpdates.abandonSessionQuietly(installer, sessionId)
+                    AppUpdates.clearPendingState(context, deleteFile = false)
+                }
+            }
+
+            PackageInstaller.STATUS_SUCCESS -> {
+                AppUpdates.cancelUpdateNotifications(context)
+                AppUpdates.clearPendingState(context, deleteFile = true)
+            }
+
+            else -> {
+                AppUpdates.abandonSessionQuietly(installer, sessionId)
+                AppUpdates.clearPendingState(context, deleteFile = false)
+            }
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun extractConfirmIntent(intent: Intent): Intent? {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
+        } else {
+            intent.getParcelableExtra(Intent.EXTRA_INTENT)
+        }
+    }
+}
