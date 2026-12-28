@@ -75,7 +75,7 @@ class FioCodexApiClientTest {
                         {
                           "id": "it-1",
                           "category": "LinkedIn",
-                          "subcategory": "Syncra",
+                          "subcategory": "Syncra Web",
                           "title": "Post teste",
                           "body": "Corpo",
                           "action": "publish",

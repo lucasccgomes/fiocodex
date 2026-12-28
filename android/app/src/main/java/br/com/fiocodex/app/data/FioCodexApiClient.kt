@@ -197,6 +197,7 @@ class FioCodexApiClient(
     ): String = withContext(Dispatchers.IO) {
         try {
             httpClient.newCall(request).execute().use { response ->
+                AccessRequired.detect(request.url, response.code, response.header("Location"))?.let { throw it }
                 val rawBody = response.body?.string().orEmpty()
                 if (response.isSuccessful) {
                     return@withContext rawBody
@@ -240,6 +241,7 @@ class FioCodexApiClient(
             .connectTimeout(12, TimeUnit.SECONDS)
             .readTimeout(20, TimeUnit.SECONDS)
             .writeTimeout(15, TimeUnit.SECONDS)
+            .cookieJar(AccessCookieJar())
             .followRedirects(false)
             .followSslRedirects(false)
             .retryOnConnectionFailure(false)

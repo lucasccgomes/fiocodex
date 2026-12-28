@@ -3,6 +3,7 @@ package br.com.fiocodex.app.ui.state
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import br.com.fiocodex.app.data.AccessRequired
 import br.com.fiocodex.app.data.ApiException
 import br.com.fiocodex.app.data.AppStateResponse
 import br.com.fiocodex.app.data.DemoFixtures
@@ -40,13 +41,14 @@ data class FioCodexUiState(
     val biometricsRequired: Boolean = true,
     val bannerMessage: String? = null,
     val errorMessage: String? = null,
+    val accessChallenge: AccessRequired? = null,
     val requireRePairing: Boolean = false
 ) {
     val allUncertainCount: Int
         get() = uncertainItemIds.size + appState.items.count { it.status.equals("uncertain", ignoreCase = true) }
 
     fun canDecideItem(item: WorkItem): Boolean {
-        return item.canDecide && !isOffline && !uncertainItemIds.contains(item.id)
+        return accessChallenge == null && !isSubmitting && item.canDecide && !isOffline && !uncertainItemIds.contains(item.id)
     }
 }
 
@@ -226,6 +228,24 @@ class FioCodexViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    private var deferredPair: Triple<String, String, String>? = null
+
+    fun finishAccess(success: Boolean, onPaired: () -> Unit) {
+        val pending = deferredPair
+        deferredPair = null
+        _uiState.update { it.copy(accessChallenge = null, isOffline = true) }
+        if (!success) {
+            reportError("Login cancelado. Atualize para tentar novamente.")
+            return
+        }
+        if (pending != null) {
+            pairWithServer(pending.first, pending.second, pending.third, onPaired)
+        } else if (_uiState.value.isPaired) {
+            startRealtimeSync()
+            refreshState()
+        }
+    }
+
     fun pairWithServer(
         rawUrl: String,
         code: String,
@@ -234,8 +254,10 @@ class FioCodexViewModel(application: Application) : AndroidViewModel(application
     ) {
         viewModelScope.launch {
             _uiState.update { it.copy(isSubmitting = true, errorMessage = null, bannerMessage = null) }
+            var paired = false
             try {
                 val session = repository.pairDevice(rawUrl, code, deviceName)
+                paired = true
                 val state = repository.fetchState(demo = false)
                 _uiState.update {
                     it.copy(
@@ -255,6 +277,9 @@ class FioCodexViewModel(application: Application) : AndroidViewModel(application
                 }
                 startRealtimeSync()
                 onPaired()
+            } catch (ex: AccessRequired) {
+                if (!paired) deferredPair = Triple(rawUrl, code, deviceName)
+                handleException(ex)
             } catch (ex: Exception) {
                 handleException(ex)
             }
@@ -279,7 +304,7 @@ class FioCodexViewModel(application: Application) : AndroidViewModel(application
                     )
                 }
             } catch (ex: Exception) {
-                if (!silent || ex is ApiException.Unauthorized) {
+                if (!silent || ex is ApiException.Unauthorized || ex is AccessRequired) {
                     handleException(ex)
                 } else if (ex is ApiException.NetworkFailure) {
                     _uiState.update { it.copy(isOffline = true, isLoading = false) }
@@ -507,11 +532,17 @@ class FioCodexViewModel(application: Application) : AndroidViewModel(application
 
     private fun handleException(ex: Exception) {
         when (ex) {
+            is AccessRequired -> {
+                stopRealtimeSync()
+                _uiState.update { it.copy(isOffline = true, isLoading = false, isSubmitting = false,
+                    accessChallenge = it.accessChallenge ?: ex) }
+            }
             is ApiException.Unauthorized -> {
                 stopRealtimeSync()
                 repository.clearSession()
                 _uiState.update {
                     it.copy(
+                        appState = AppStateResponse(),
                         isPaired = false,
                         isLoading = false,
                         isSubmitting = false,

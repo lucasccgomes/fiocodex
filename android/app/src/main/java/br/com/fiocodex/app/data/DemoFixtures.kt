@@ -11,11 +11,11 @@ object DemoFixtures {
             WorkItem(
                 id = "item-syncra-14-v1",
                 category = "LinkedIn",
-                subcategory = "Syncra",
+                subcategory = "Syncra Web",
                 title = "Sincronização em tempo real sem ruído",
                 body = "Muitas equipes ainda perdem horas copiando status entre planilhas, mensagens e quadros de tarefas.\n\n" +
-                    "Na Syncra, cada atualização dispara apenas o resumo certo no canal certo, sem ruído.\n\n" +
-                    "Como vocês evitam ruído operacional hoje?\n#Syncra #ProdutoDigital",
+                    "Na Syncra Web, cada atualização dispara apenas o resumo certo no canal certo, sem ruído.\n\n" +
+                    "Como vocês evitam ruído operacional hoje?\n#SyncraWeb #ProdutoDigital",
                 model = "Codex (Servidor)",
                 action = "publish",
                 target = "Perfil Pessoal · LinkedIn (Público)",
@@ -29,11 +29,11 @@ object DemoFixtures {
             WorkItem(
                 id = "item-syncra-14-v2",
                 category = "LinkedIn",
-                subcategory = "Syncra",
+                subcategory = "Syncra Web",
                 title = "Sincronização sem chats misturados",
                 body = "Perder decisões importantes no meio de chats misturados custa caro no fim da semana.\n\n" +
-                    "Na Syncra, cada atualização dispara apenas o resumo certo no canal certo, sem ruído.\n\n" +
-                    "Como você separa tarefas técnicas de ideias de conteúdo na sua rotina?\n#Syncra #ProdutoDigital",
+                    "Na Syncra Web, cada atualização dispara apenas o resumo certo no canal certo, sem ruído.\n\n" +
+                    "Como você separa tarefas técnicas de ideias de conteúdo na sua rotina?\n#SyncraWeb #ProdutoDigital",
                 model = "Codex (Servidor)",
                 action = "publish",
                 target = "Perfil Pessoal · LinkedIn (Público)",
@@ -42,14 +42,14 @@ object DemoFixtures {
                 digest = "4c8e1b72a905",
                 updatedAt = "2026-12-28T18:34:00Z",
                 previousBody = "Muitas equipes ainda perdem horas copiando status entre planilhas, mensagens e quadros de tarefas.\n\n" +
-                    "Na Syncra, cada atualização dispara apenas o resumo certo no canal certo, sem ruído.\n\n" +
-                    "Como vocês evitam ruído operacional hoje?\n#Syncra #ProdutoDigital",
+                    "Na Syncra Web, cada atualização dispara apenas o resumo certo no canal certo, sem ruído.\n\n" +
+                    "Como vocês evitam ruído operacional hoje?\n#SyncraWeb #ProdutoDigital",
                 media = listOf("https://demo.codex.local.example/media/syncra-card-v2.png")
             ),
             WorkItem(
                 id = "item-syncra-15-run",
                 category = "LinkedIn",
-                subcategory = "Syncra",
+                subcategory = "Syncra Web",
                 title = "Checklist de migração para times pequenos",
                 body = "Codex está aplicando o feedback editorial e gerando a nova versão com comparativo de diff.",
                 model = "Codex (Servidor)",
@@ -63,9 +63,9 @@ object DemoFixtures {
             WorkItem(
                 id = "item-syncra-12-ok",
                 category = "LinkedIn",
-                subcategory = "Syncra",
+                subcategory = "Syncra Web",
                 title = "Como reduzimos 40% do retrabalho",
-                body = "Separar a fila de aprovação editorial das tarefas técnicas permitiu revisar versões exatas sem perder o contexto.\n\n#Syncra #Engenharia",
+                body = "Separar a fila de aprovação editorial das tarefas técnicas permitiu revisar versões exatas sem perder o contexto.\n\n#SyncraWeb #Engenharia",
                 model = "Codex (Servidor)",
                 action = "publish",
                 target = "Perfil Pessoal · LinkedIn (Público)",
@@ -77,7 +77,7 @@ object DemoFixtures {
             WorkItem(
                 id = "item-syncra-11-rej",
                 category = "LinkedIn",
-                subcategory = "Syncra",
+                subcategory = "Syncra Web",
                 title = "Comparativo genérico de ferramentas",
                 body = "Rascunho recusado por tom comercial excessivo para a audiência técnica.",
                 model = "Gemini",
@@ -200,7 +200,7 @@ object DemoFixtures {
             WorkItem(
                 id = "item-git-13-deploy",
                 category = "Projetos",
-                subcategory = "Motor Editorial Syncra",
+                subcategory = "Motor Editorial Syncra Web",
                 title = "Deploy staging (codex.local.example)",
                 body = "Libera build de validação apenas em staging. Produção permanece bloqueada.",
                 model = "Codex (Servidor)",
@@ -230,11 +230,11 @@ object DemoFixtures {
         ),
         categories = listOf(
             CategoryItem(id = "cat-linkedin", name = "LinkedIn", parent = "", muted = false, archived = false),
-            CategoryItem(id = "cat-syncra", name = "Syncra", parent = "LinkedIn", muted = false, archived = false),
+            CategoryItem(id = "cat-syncra", name = "Syncra Web", parent = "LinkedIn", muted = false, archived = false),
             CategoryItem(id = "cat-dia", name = "Dia a Dia", parent = "LinkedIn", muted = true, archived = false),
             CategoryItem(id = "cat-projetos", name = "Projetos", parent = "", muted = false, archived = false),
             CategoryItem(id = "cat-fiocodex", name = "FioCodex Android", parent = "Projetos", muted = false, archived = false),
-            CategoryItem(id = "cat-syncra-engine", name = "Motor Editorial Syncra", parent = "Projetos", muted = false, archived = false),
+            CategoryItem(id = "cat-syncra-engine", name = "Motor Editorial Syncra Web", parent = "Projetos", muted = false, archived = false),
             CategoryItem(id = "cat-infra", name = "Infra Pessoal", parent = "Projetos", muted = false, archived = false),
             CategoryItem(id = "cat-inbox", name = "Caixa Rápida", parent = "", muted = false, archived = false)
         ),
@@ -264,7 +264,7 @@ object DemoFixtures {
                 resetAt = null,
                 projects = listOf(
                     ProjectUsage("FioCodex Android", 11, 26800),
-                    ProjectUsage("Syncra", 8, 15300)
+                    ProjectUsage("Syncra Web", 8, 15300)
                 )
             ),
             ModelUsage(
@@ -277,7 +277,7 @@ object DemoFixtures {
                 quotaPercent = 78.0,
                 resetAt = "2026-12-29T00:00:00Z",
                 projects = listOf(
-                    ProjectUsage("Syncra", 9, 12100),
+                    ProjectUsage("Syncra Web", 9, 12100),
                     ProjectUsage("Dia a Dia", 5, 6300)
                 )
             ),

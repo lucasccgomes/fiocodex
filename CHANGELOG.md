@@ -1,5 +1,11 @@
 # Histórico
 
+## 0.1.1 piloto
+
+- Gemini implementou o diálogo Android do Cloudflare Access. Codex integrou a sessão ao cliente HTTP e ao WebSocket e adicionou testes de origem, redirecionamento e cookies.
+- O pareamento pode continuar após o login. Uma decisão interrompida exige conferência do estado atualizado.
+- A categoria de exemplo em novas instalações agora se chama Syncra Web.
+
 ## 0.1.0 em desenvolvimento
 
 - Gemini criou os protótipos claro e escuro e implementou o cliente Android com modo demonstrativo, pareamento e decisões por versão.

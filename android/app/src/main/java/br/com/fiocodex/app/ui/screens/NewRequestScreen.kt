@@ -55,10 +55,10 @@ fun NewRequestScreen(
     var selectedModel by remember(availableModels) { mutableStateOf(availableModels.first()) }
 
     val presets = listOf(
-        "LinkedIn" to "Syncra",
+        "LinkedIn" to "Syncra Web",
         "LinkedIn" to "Dia a Dia",
         "Projetos" to "FioCodex Android",
-        "Projetos" to "Motor Editorial Syncra",
+        "Projetos" to "Motor Editorial Syncra Web",
         "Caixa Rápida" to ""
     )
 

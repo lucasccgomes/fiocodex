@@ -4,7 +4,7 @@
 
 O Codex registra uma proposta no servidor com categoria, subcategoria, título, conteúdo e ação pretendida. O celular recebe um aviso discreto e abre diretamente a versão pendente. A conversa e os anexos ficam no próprio item.
 
-- LinkedIn → Syncra e Dia a Dia. Cada publicação mostra perfil, público, texto completo e imagens na ordem de publicação.
+- LinkedIn → Syncra Web e Dia a Dia. Cada publicação mostra perfil, público, texto completo e imagens na ordem de publicação.
 - Projetos → um espaço por projeto. Cada tarefa mostra objetivo, alterações propostas, impacto, testes e ação autorizada. Aprovar uma edição não autoriza publicar código.
 - A caixa de entrada reúne pendências com filtros. O histórico mantém recusas, comentários, diferenças entre versões e comprovantes de execução.
 

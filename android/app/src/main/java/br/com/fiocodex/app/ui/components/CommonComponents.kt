@@ -595,7 +595,7 @@ fun statusColors(status: String, p: FioPalette): Triple<String, Color, Color> {
 
 fun subcategoryAccent(subcategory: String, category: String, p: FioPalette): Triple<Color, Color, Color> {
     return when {
-        subcategory.equals("Syncra", ignoreCase = true) -> Triple(p.syncra, p.syncraSoft, p.syncraBorder)
+        subcategory.equals("Syncra Web", ignoreCase = true) -> Triple(p.syncra, p.syncraSoft, p.syncraBorder)
         subcategory.equals("Dia a Dia", ignoreCase = true) -> Triple(p.dia, p.diaSoft, p.diaBorder)
         category.equals("LinkedIn", ignoreCase = true) -> Triple(p.linkedin, p.primarySoft, p.primary)
         category.equals("Projetos", ignoreCase = true) -> Triple(p.proj, p.projSoft, p.codexBorder)

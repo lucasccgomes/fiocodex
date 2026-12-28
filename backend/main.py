@@ -132,7 +132,7 @@ def init():
             for parent, name in [
                 ("", "LinkedIn"),
                 ("", "Projetos"),
-                ("LinkedIn", "Syncra"),
+                ("LinkedIn", "Syncra Web"),
                 ("LinkedIn", "Dia a Dia"),
                 ("Projetos", "FioCodex"),
             ]:

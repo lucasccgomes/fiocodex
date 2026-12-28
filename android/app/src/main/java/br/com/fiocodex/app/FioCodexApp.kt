@@ -150,6 +150,14 @@ fun FioCodexApp(
 
     FioCodexTheme(themePreference = uiState.themePreference) {
         val p = FioTheme.palette
+        uiState.accessChallenge?.let { challenge ->
+            br.com.fiocodex.app.security.AccessLogin(
+                origin = challenge.origin,
+                teamHost = challenge.teamHost,
+                onSuccess = { viewModel.finishAccess(true) { replaceRoot(FioCodexRoute.Home) } },
+                onCancel = { viewModel.finishAccess(false) {} }
+            )
+        }
         val bottomTab = if (uiState.isPaired || uiState.isDemoMode) currentRoute.bottomTabOrNull() else null
 
         val (topTitle, topCrumb, pillTuple) = when (currentRoute) {

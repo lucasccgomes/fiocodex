@@ -33,7 +33,7 @@ class TestAPI(unittest.TestCase):
             "/v1/items",
             {
                 "category": "LinkedIn",
-                "subcategory": "Syncra",
+                "subcategory": "Syncra Web",
                 "model": "Codex",
                 "body": "Ideia",
                 "title": "Pauta",

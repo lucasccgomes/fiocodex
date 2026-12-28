@@ -67,3 +67,13 @@ python3 infrastructure/drafts.py codex
 Um timer pode chamar o adaptador a cada 30 segundos. A fila começa pausada. Só retome quando quiser autorizar o processamento dos pedidos direcionados ao Codex. Cada pedido inclui título, categoria, subcategoria, versão e as oito últimas mensagens do próprio item. Uma solicitação de LinkedIn gera uma proposta de publicação pública no perfil pessoal. Nas demais categorias, gera um plano. O resultado exige nova decisão. Um comentário isolado fica no histórico. Use a ação de revisão para solicitar uma nova versão.
 
 As decisões aprovadas ficam na fila de execução, sem consumidor de publicação, Git ou deploy. O adaptador não processa outras IAs. Em falha de geração, a tarefa fica incerta e não é reenviada. Se o processo for interrompido após reservar uma tarefa, o operador deve conferir o estado antes de qualquer retomada.
+
+## Acesso externo
+
+1. Crie uma aplicação self-hosted no Cloudflare Access para o domínio inteiro, incluindo a API e o WebSocket. Permita apenas o e-mail do titular via One-time PIN. No piloto a sessão dura 24 horas.
+2. Depois de criar a política, configure um túnel dedicado para o serviço HTTP interno `api:8000` na rede de ingresso. Guarde a credencial fora do Git, legível apenas pelo usuário do serviço. Não publique a porta do banco nem abra uma porta no roteador.
+3. Confira se uma requisição anônima a `/health` e a `/v1/state` vai para o login do Access. Se receber dados da API sem autenticação, desative a rota e revise a política.
+4. Gere o QR em um terminal privado, conforme a seção de instalação. No Android, leia o QR e conclua o login na página do Cloudflare com o e-mail autorizado. Se o QR vencer durante a verificação, emita outro. Cada emissão invalida o código anterior.
+5. Desative o Wi-Fi do aparelho e confira a sincronização. Crie um pedido de teste sem informações privadas e verifique a chegada na categoria correta. Mantenha a fila pausada se quiser apenas testar a conexão.
+
+A sessão do Access e o vínculo do aparelho expiram separadamente. Ao renovar o login, atualize o item e confira o histórico antes de decidir novamente. Em caso de perda do aparelho, revogue o vínculo na API e encerre a sessão no Access.

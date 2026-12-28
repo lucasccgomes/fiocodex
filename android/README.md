@@ -38,8 +38,14 @@ gradle installDebug
   - Notificações locais por categoria com `VISIBILITY_PRIVATE` sem expor conteúdo privado na tela bloqueada.
 - **Fluxos completos (`design/v01.js`)**:
   - Central de demandas, busca e histórico auditável, categorias/subcategorias, nova demanda com seleção de IA, alertas e tema.
-  - LinkedIn com subcategorias isoladas (`Syncra`, `Dia a Dia` e personalizadas), prévia completa com mídia HTTPS, diff entre versões, confirmação pública explícita (`public_consent = true`), revisão com comentário obrigatório, recusa e recibo auditável.
+  - LinkedIn com subcategorias isoladas (`Syncra Web`, `Dia a Dia` e personalizadas), prévia completa com mídia HTTPS, diff entre versões, confirmação pública explícita (`public_consent = true`), revisão com comentário obrigatório, recusa e recibo auditável.
   - Projetos, conversa isolada por tarefa e gates Git independentes (`plan`, `edit`, `commit`, `push`, `pr`, `deploy`).
   - Painel de IAs e consumo (Hoje / Mês / Por projeto) sem exibir cota ou tokens desconhecidos como zero.
   - Painel de servidor, pausa de automações, tela de offline/resultado incerto e gestão de dispositivos pareados.
   - **Modo Demonstrativo separado** com dados 100% fictícios, claramente identificado por banner e isolado do servidor real.
+
+## Cloudflare Access
+
+O cliente usa uma WebView para o login por e-mail quando a origem protegida exige autenticação. A navegação principal fica restrita à origem e ao domínio da equipe identificada no desafio de acesso. O cliente reutiliza o cookie CF_Authorization nas chamadas HTTPS da API e na abertura do WebSocket. O aplicativo não pede a senha do e-mail. O vínculo do aparelho continua obrigatório.
+
+O pareamento interrompido pelo desafio fica em memória. Após a renovação da sessão de um aparelho já vinculado, o app busca o estado atual sem reenviar decisões. Consulte o [roteiro do piloto](../docs/operacao.md#acesso-externo).

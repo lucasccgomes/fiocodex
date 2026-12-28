@@ -4,7 +4,7 @@ Aplicativo pessoal Android para organizar solicitações por projeto, revisar pu
 
 ## Design v0.1
 
-O [design do Gemini](design/v01.js) reúne 37 telas por tema. Os dois temas foram importados e auditados pelo Codex. O fluxo de revisão separa Syncra, Dia a Dia e tarefas técnicas. O painel de consumo diferencia indisponibilidade de cota e ausência de dados.
+O [design do Gemini](design/v01.js) reúne 37 telas por tema. Os dois temas foram importados e auditados pelo Codex. O fluxo de revisão separa Syncra Web, Dia a Dia e tarefas técnicas. O painel de consumo diferencia indisponibilidade de cota e ausência de dados.
 
 A auditoria encontrou 207 conexões por tema e todas as telas acessíveis. Há 13 possíveis cortes de texto em cada tema, pelo menos nove no guia. Validar escalonamento e rolagem no Android. Os protótipos simulam ações e usam dados fictícios.
 
@@ -40,4 +40,6 @@ O APK de depuração exige Android 9 ou superior. Compile no diretório android 
 gradle :app:testDebugUnitTest :app:assembleDebug
 ```
 
-As notificações locais dependem de sincronização em primeiro plano. Entrega em segundo plano via FCM, login Cloudflare no aparelho e validação em rede móvel continuam pendentes. Não use a compilação de depuração em produção.
+A partir da versão 0.1.1, o aplicativo reconhece o desafio do Cloudflare Access antes de parear. Veja o [guia de acesso externo](docs/operacao.md#acesso-externo).
+
+As notificações locais dependem de sincronização em primeiro plano. Entrega em segundo plano via FCM, validação do login no aparelho e teste em rede móvel continuam pendentes. Não use a compilação de depuração em produção.

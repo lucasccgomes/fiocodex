@@ -20,3 +20,6 @@ build/
 __pycache__/
 *.pyc
 .venv/
+.tunnel-token
+compose.override.yaml
+*.sqlite3

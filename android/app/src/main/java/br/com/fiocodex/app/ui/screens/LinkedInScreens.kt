@@ -41,7 +41,7 @@ fun LinkedInHubScreen(
             .filter { it.parent.equals("LinkedIn", ignoreCase = true) && !it.archived }
             .map { it.name }
         val fromItems = linkedInItems.map { it.subcategory }.filter { it.isNotBlank() }
-        (fromCats + fromItems).distinct().ifEmpty { listOf("Syncra", "Dia a Dia") }
+        (fromCats + fromItems).distinct().ifEmpty { listOf("Syncra Web", "Dia a Dia") }
     }
     var selectedChip by remember { mutableStateOf("Todas") }
 
@@ -87,7 +87,7 @@ fun LinkedInHubScreen(
                 statusColor = if (pendingCount > 0) p.warn else p.ok,
                 statusBg = if (pendingCount > 0) p.warnBg else p.okBg,
                 title = sub,
-                excerpt = if (sub.equals("Syncra", ignoreCase = true)) {
+                excerpt = if (sub.equals("Syncra Web", ignoreCase = true)) {
                     "Posts de produto, lançamentos e casos práticos. Fluxo editorial isolado."
                 } else {
                     "Bastidores de engenharia e rotina com Codex. Fluxo independente."

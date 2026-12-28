@@ -110,7 +110,7 @@ fun HomeScreen(
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "Syncra & Dia a Dia",
+                        text = "Syncra Web & Dia a Dia",
                         color = p.textSec,
                         fontSize = 11.sp
                     )
