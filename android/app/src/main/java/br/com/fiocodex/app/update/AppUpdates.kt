@@ -120,6 +120,7 @@ object AppUpdates {
 
     internal fun createHttpClient(): OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
+        .callTimeout(5, TimeUnit.MINUTES)
         .readTimeout(60, TimeUnit.SECONDS)
         .writeTimeout(30, TimeUnit.SECONDS)
         .followRedirects(false)
@@ -563,7 +564,9 @@ class AppUpdateWorker(
         ).use { response ->
             if (response.code == 404) return JSONObject()
             if (!response.isSuccessful) return null
-            val body = response.body?.string().orEmpty()
+            val source = response.body?.source() ?: return null
+            if (source.request(1024L * 1024L + 1L)) throw SecurityException("Metadados acima do limite.")
+            val body = source.readUtf8()
             if (body.isBlank()) return null
             return runCatching { JSONObject(body) }.getOrNull()
         }
