@@ -216,6 +216,11 @@ object AppUpdates {
             ).apply {
                 setAppPackageName(context.packageName)
                 setSize(apkFile.length())
+                val tag = apkFile.name.removePrefix("FioCodex-").removeSuffix(".apk")
+                setOriginatingUri(Uri.parse("https://github.com/lucasccgomes/fiocodex/releases/download/$tag/${apkFile.name}"))
+                if (Build.VERSION.SDK_INT >= 33) {
+                    setPackageSource(PackageInstaller.PACKAGE_SOURCE_DOWNLOADED_FILE)
+                }
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
                 }
@@ -258,6 +263,8 @@ object AppUpdates {
                 pendingIntentFlags
             )
 
+            prefs.edit().putLong(KEY_SESSION_COMMITTED_AT, System.currentTimeMillis()).apply()
+            scheduleInstallFollowUp(context)
             opened.commit(statusIntent.intentSender)
             opened.close()
             session = null
@@ -276,7 +283,7 @@ object AppUpdates {
     internal fun cleanupStaleSessions(installer: PackageInstaller) {
         runCatching {
             installer.mySessions.forEach { info ->
-                if (!info.isActive) {
+                if (!info.isActive && Build.VERSION.SDK_INT >= 29 && !info.isCommitted) {
                     abandonSessionQuietly(installer, info.sessionId)
                 }
             }
@@ -298,6 +305,7 @@ object AppUpdates {
             .remove(KEY_PENDING_APK_PATH)
             .remove(KEY_PENDING_VERSION_CODE)
             .remove(KEY_ACTIVE_SESSION_ID)
+            .remove(KEY_SESSION_COMMITTED_AT)
             .apply()
     }
 
@@ -462,11 +470,22 @@ class AppUpdateWorker(
         val context = applicationContext
         val prefs = context.getSharedPreferences(AppUpdates.PREFS_NAME, Context.MODE_PRIVATE)
         val active = prefs.getInt(AppUpdates.KEY_ACTIVE_SESSION_ID, -1)
-        if (active >= 0 && context.packageManager.packageInstaller.getSessionInfo(active)?.let {
+        val target = prefs.getLong(AppUpdates.KEY_PENDING_VERSION_CODE, -1)
+        if (target in 1L..BuildConfig.VERSION_CODE.toLong()) {
+            // A replacement through another channel made the old session obsolete.
+            if (active >= 0) AppUpdates.abandonSessionQuietly(context.packageManager.packageInstaller, active)
+            AppUpdates.cancelInstallFollowUp(context)
+            AppUpdates.cancelAllUpdateNotifications(context)
+            AppUpdates.clearPendingState(context, deleteFile = true)
+        } else if (active >= 0 && context.packageManager.packageInstaller.getSessionInfo(active)?.let {
                 Build.VERSION.SDK_INT < 29 || it.isCommitted
             } == true)
             return@withContext Result.success()
         val pending = AppUpdates.getPendingApkIfValid(context)
+        if (pending != null && AppUpdates.isVersionDeclinedOrBlocked(context, pending.second)) {
+            AppUpdates.clearPendingState(context, deleteFile = true)
+            return@withContext Result.success()
+        }
         if (pending != null) {
             val (cachedApk, cachedVersion) = pending
             if (context.packageManager.canRequestPackageInstalls()) {
@@ -538,6 +557,7 @@ class AppUpdateWorker(
                 return@withContext Result.success()
             }
 
+            if (AppUpdates.isVersionDeclinedOrBlocked(context, validatedVersion)) return@withContext Result.success()
             if (!context.packageManager.canRequestPackageInstalls()) {
                 AppUpdates.savePendingForPermission(context, targetFile, validatedVersion)
                 AppUpdates.notifyInstallPermissionNeeded(context)
@@ -613,6 +633,12 @@ class AppUpdateStatusReceiver : BroadcastReceiver() {
         val sessionId = intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1)
         val installer = context.packageManager.packageInstaller
 
+        val prefs = context.getSharedPreferences(AppUpdates.PREFS_NAME, Context.MODE_PRIVATE)
+        if (sessionId < 0 || sessionId != prefs.getInt(AppUpdates.KEY_ACTIVE_SESSION_ID, -1)) return
+        if (status != PackageInstaller.STATUS_PENDING_USER_ACTION) {
+            AppUpdates.cancelInstallFollowUp(context)
+            AppUpdates.cancelAllUpdateNotifications(context)
+        }
         when (status) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                 val confirmIntent = extractConfirmIntent(intent)
@@ -630,6 +656,11 @@ class AppUpdateStatusReceiver : BroadcastReceiver() {
             }
 
             else -> {
+                if (status == PackageInstaller.STATUS_FAILURE_BLOCKED ||
+                    status == PackageInstaller.STATUS_FAILURE_ABORTED) {
+                    AppUpdates.markVersionDeclinedOrBlocked(context,
+                        prefs.getLong(AppUpdates.KEY_PENDING_VERSION_CODE, -1L))
+                }
                 AppUpdates.abandonSessionQuietly(installer, sessionId)
                 AppUpdates.clearPendingState(context, deleteFile = false)
             }
@@ -643,5 +674,165 @@ class AppUpdateStatusReceiver : BroadcastReceiver() {
         } else {
             intent.getParcelableExtra(Intent.EXTRA_INTENT)
         }
+    }
+}
+
+class AppUpdateFollowUpWorker(
+    appContext: Context,
+    workerParams: WorkerParameters
+) : CoroutineWorker(appContext, workerParams) {
+
+    override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+        val context = applicationContext
+        val prefs = context.getSharedPreferences(AppUpdates.PREFS_NAME, Context.MODE_PRIVATE)
+        val targetVersion = prefs.getLong(AppUpdates.KEY_PENDING_VERSION_CODE, -1L)
+        val sessionId = prefs.getInt(AppUpdates.KEY_ACTIVE_SESSION_ID, -1)
+
+        if (targetVersion <= 0L || sessionId < 0 || inputData.getInt("session", -1) != sessionId) {
+            return@withContext Result.success()
+        }
+
+        val installedVersion = AppUpdates.getInstalledVersionCode(context)
+        if (installedVersion != null && installedVersion >= targetVersion) {
+            AppUpdates.cancelAllUpdateNotifications(context)
+            AppUpdates.clearPendingState(context, deleteFile = true)
+            return@withContext Result.success()
+        }
+
+        val installer = context.packageManager.packageInstaller
+        val sessionInfo = if (sessionId >= 0) {
+            runCatching { installer.getSessionInfo(sessionId) }.getOrNull()
+        } else {
+            null
+        }
+
+
+        if (sessionInfo == null) {
+            AppUpdates.clearPendingState(context, deleteFile = false)
+            NotificationManagerCompat.from(context).cancel(NOTIF_FOLLOW_UP_ID)
+            return@withContext Result.success()
+        }
+
+
+        val committedAt = prefs.getLong(KEY_SESSION_COMMITTED_AT, 0L)
+        val elapsedMs = if (committedAt > 0L) {
+            (System.currentTimeMillis() - committedAt).coerceAtLeast(0L)
+        } else {
+            FOLLOW_UP_DELAY_MS
+        }
+
+        if (elapsedMs < FOLLOW_UP_DELAY_MS) {
+            val remainingMs = FOLLOW_UP_DELAY_MS - elapsedMs
+            AppUpdates.scheduleInstallFollowUp(context, delayMs = remainingMs)
+            return@withContext Result.success()
+        }
+
+
+        AppUpdates.notifyVerificationPending(context)
+        Result.success()
+    }
+}
+
+internal const val FOLLOW_UP_WORK_NAME = "fiocodex_app_update_follow_up"
+internal const val FOLLOW_UP_DELAY_MS = 15L * 60L * 1000L
+internal const val NOTIF_FOLLOW_UP_ID = 41003
+internal const val KEY_SESSION_COMMITTED_AT = "session_committed_at_ms"
+internal const val KEY_BLOCKED_VERSION_CODE = "blocked_version_code"
+
+internal fun AppUpdates.scheduleInstallFollowUp(
+    context: Context,
+    delayMs: Long = FOLLOW_UP_DELAY_MS
+) {
+    val request = OneTimeWorkRequestBuilder<AppUpdateFollowUpWorker>()
+        .setInputData(androidx.work.workDataOf("session" to context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getInt(KEY_ACTIVE_SESSION_ID, -1)))
+        .setInitialDelay(delayMs.coerceAtLeast(1_000L), TimeUnit.MILLISECONDS)
+        .build()
+
+    WorkManager.getInstance(context.applicationContext).enqueueUniqueWork(
+        FOLLOW_UP_WORK_NAME,
+        ExistingWorkPolicy.REPLACE,
+        request
+    )
+}
+
+internal fun AppUpdates.cancelInstallFollowUp(context: Context) {
+    WorkManager.getInstance(context.applicationContext)
+        .cancelUniqueWork(FOLLOW_UP_WORK_NAME)
+}
+
+internal fun AppUpdates.markVersionDeclinedOrBlocked(context: Context, versionCode: Long) {
+    if (versionCode <= 0L) return
+    context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        .edit()
+        .putLong(KEY_BLOCKED_VERSION_CODE, versionCode)
+        .apply()
+}
+
+internal fun AppUpdates.isVersionDeclinedOrBlocked(context: Context, versionCode: Long): Boolean {
+    if (versionCode <= 0L) return false
+    val blocked = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        .getLong(KEY_BLOCKED_VERSION_CODE, -1L)
+    return blocked == versionCode
+}
+
+
+internal fun AppUpdates.cancelAllUpdateNotifications(context: Context) {
+    cancelUpdateNotifications(context)
+    NotificationManagerCompat.from(context).cancel(NOTIF_FOLLOW_UP_ID)
+}
+
+@Suppress("DEPRECATION")
+internal fun AppUpdates.getInstalledVersionCode(context: Context): Long? {
+    val pm = context.packageManager
+    val info = runCatching {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            pm.getPackageInfo(context.packageName, PackageManager.PackageInfoFlags.of(0L))
+        } else {
+            pm.getPackageInfo(context.packageName, 0)
+        }
+    }.getOrNull()
+    return info?.longVersionCode
+}
+
+internal fun AppUpdates.notifyVerificationPending(context: Context) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        val granted = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.POST_NOTIFICATIONS
+        ) == PackageManager.PERMISSION_GRANTED
+        if (!granted) return
+    }
+    ensureNotificationChannel(context)
+
+    val launchIntent = context.packageManager.getLaunchIntentForPackage(context.packageName)
+        ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+
+    val contentIntent = launchIntent?.let {
+        PendingIntent.getActivity(
+            context,
+            NOTIF_FOLLOW_UP_ID,
+            it,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+    }
+
+    val notification = NotificationCompat.Builder(context, CHANNEL_UPDATES)
+        .setSmallIcon(android.R.drawable.stat_notify_sync)
+        .setContentTitle("Atualização ainda não confirmada")
+        .setContentText("O Android ainda não concluiu a atualização. Verifique o Play Protect.")
+        .setStyle(
+            NotificationCompat.BigTextStyle().bigText(
+                "O Android ainda não confirmou a instalação da atualização após 15 minutos. " +
+                    "Verifique o Play Protect ou eventuais avisos do sistema."
+            )
+        )
+        .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+        .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+        .setAutoCancel(true)
+        .apply { if (contentIntent != null) setContentIntent(contentIntent) }
+        .build()
+
+    runCatching {
+        NotificationManagerCompat.from(context).notify(NOTIF_FOLLOW_UP_ID, notification)
     }
 }
