@@ -47,3 +47,9 @@ gradle :app:testDebugUnitTest :app:assembleDebug
 A partir da versão 0.1.1, o aplicativo reconhece o desafio do Cloudflare Access antes de parear. Veja o [guia de acesso externo](docs/operacao.md#acesso-externo).
 
 Desde a 0.2.0, os alertas de aprovação usam um serviço visível no Android. Consulte as [condições para receber alertas com o app fechado](android/README.md#aprovações-em-segundo-plano).
+
+## Revisão semanal de uso
+
+Na raiz do projeto local, defina o alias SSH do host de operação uma única vez com `git config --local fiocodex.reportHost NOME_DO_HOST`. O host deve ter o Compose em `~/projetos/fiocodex` e autenticação SSH não interativa. Execute `python3 infrastructure/weekly.py` para a última semana completa ou acrescente `--preview` para a semana em andamento.
+
+O relatório local em `reports/` usa a semana de segunda a domingo em America/Sao_Paulo, agrega eventos por tipo, mede a mediana de minutos até a decisão e contabiliza chamadas e tokens registrados por modelo. O número de pendências é um retrato do momento da coleta. Os contadores opcionais do OpenRouter no computador abrangem todos os projetos e ficam separados. Ausência de dados não equivale a consumo zero. O relatório não inclui texto de pedidos, mensagens ou identificadores de aparelhos. Não envie os arquivos de relatório ao Git.
