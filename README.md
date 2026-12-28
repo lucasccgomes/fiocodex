@@ -16,3 +16,16 @@ O arquivo é o corpo de uma função assíncrona para a ferramenta use_figma. Pa
 - [Contrato HTTP para Android e servidor](docs/api.md)
 
 Credenciais e configurações de produção ficam fora do repositório.
+
+## Backend do piloto
+
+[Instalação e operação](docs/operacao.md) · [Contrato](docs/api.md) · [Testes](backend/tests/test_api.py)
+
+O piloto oferece pareamento temporário, revogação de aparelhos, categorias, mensagens, revisão por versão, fila persistente, consumo por modelo e avisos por WebSocket. A API atua em conta única. As ordens ficam registradas para processamento. O piloto ainda não publica automaticamente nem executa alterações no GitHub.
+
+Para testar, use Python 3.12 e PostgreSQL 17 em um banco isolado chamado fio_test. Defina as variáveis libpq no ambiente e execute a partir de backend.
+
+```sh
+pip install -r requirements.txt httpx==0.28.1
+PGDATABASE=fio_test python -m unittest discover -v
+```

@@ -1,0 +1,14 @@
+create table if not exists config(id integer primary key check(id=1), paused boolean not null default true);
+insert into config(id) values (1) on conflict do nothing;
+create table if not exists pairing(hash text primary key, expires_at timestamptz not null);
+create table if not exists attempts (epoch bigint primary key, n int not null);
+create table if not exists devices(id uuid primary key default gen_random_uuid(), name text not null, hash text unique not null, expires_at timestamptz not null, revoked boolean not null default false);
+create table if not exists categories(id uuid primary key default gen_random_uuid(), name text not null, parent text not null default '', muted boolean not null default false, archived boolean not null default false, unique(parent,name));
+create table if not exists items(id uuid primary key default gen_random_uuid(), category text not null, subcategory text not null, title text not null, model text not null, status text not null, version integer not null default 1, updated_at timestamptz not null default now());
+create table if not exists versions(item_id uuid references items, version integer, content jsonb not null, digest text not null, primary key(item_id,version));
+create table if not exists messages(id uuid primary key default gen_random_uuid(),item_id uuid not null references items, body text not null, author text not null, created_at timestamptz not null default now());
+create table if not exists decisions(request_id uuid primary key, item_id uuid not null, version int not null, device_id uuid not null references devices, payload jsonb not null, unique(item_id,version), foreign key(item_id,version) references versions);
+create table if not exists jobs(id uuid primary key default gen_random_uuid(),item_id uuid not null,version int not null,kind text not null,status text not null default 'queued',unique(item_id,version,kind),foreign key(item_id,version) references versions);
+create table if not exists events(seq bigint generated always as identity primary key,id uuid unique default gen_random_uuid(),item_id uuid references items,kind text not null,version int,created_at timestamptz not null default now());
+create table if not exists usage(model text not null,project text not null,tokens bigint check(tokens>=0),created_at timestamptz not null default now());
+create table if not exists providers(model text primary key, status text not null, quota_percent real check(quota_percent between 0 and 100),reset_at timestamptz, updated_at timestamptz not null default now());

@@ -1,0 +1,157 @@
+import os
+import secrets
+import unittest
+from concurrent.futures import ThreadPoolExecutor
+from uuid import uuid4
+
+from fastapi.testclient import TestClient
+from main import Proposal, app, db, init, propose, sha
+
+
+class TestAPI(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        if os.getenv("PGDATABASE") != "fio_test":
+            raise RuntimeError("Use apenas o banco fio_test")
+        init()
+        cls.http = TestClient(app)
+
+    def setUp(self):
+        code = secrets.token_urlsafe()
+        with db() as c:
+            c.execute("delete from attempts")
+            c.execute(
+                "insert into pairing values(%s,now()+interval '60 seconds')",
+                (sha(code),),
+            )
+        body = {"name": "unit", "code": code}
+        p = self.http.post("/v1/pair", json=body).json()
+        self.headers = {"Authorization": "Bearer " + p["token"]}
+        self.device = p["device_id"]
+        self.assertEqual(self.http.post("/v1/pair", json=body).status_code, 401)
+        r = self.post(
+            "/v1/items",
+            {
+                "category": "LinkedIn",
+                "subcategory": "Syncra",
+                "model": "Codex",
+                "body": "Ideia",
+                "title": "Pauta",
+            },
+        )
+        self.id = r.json()["id"]
+        self.url = "/v1/items/" + self.id + "/decision"
+        self.data = self.publish(2)
+
+    def post(self, path, data):
+        return self.http.post(path, json=data, headers=self.headers)
+
+    def publish(self, v, media=None):
+        with db() as c:
+            digest = propose(
+                c,
+                self.id,
+                Proposal(
+                    body="Texto " + str(v),
+                    target="perfil de teste",
+                    action="publish",
+                    media=media or [],
+                ),
+            )
+        return {
+            "request_id": str(uuid4()),
+            "decision": "approve",
+            "version": v,
+            "digest": digest,
+            "public_consent": True,
+        }
+
+    def test_security(self):
+        self.assertEqual(self.http.get("/v1/state").status_code, 401)
+        state = self.http.get("/v1/state", headers=self.headers).json()
+        self.assertNotIn("hash", state["devices"][0])
+        self.assertEqual(len(state["models"]), 16)
+        self.assertEqual(
+            self.post(self.url, dict(self.data, public_consent=False)).status_code, 403
+        )
+        self.assertEqual(
+            self.post(self.url, dict(self.data, digest="0" * 64)).status_code, 409
+        )
+        self.assertEqual(
+            self.http.delete(
+                "/v1/devices/" + self.device, headers=self.headers
+            ).status_code,
+            200,
+        )
+        self.assertEqual(self.post(self.url, self.data).status_code, 401)
+
+    def test_revise(self):
+        rev = dict(self.data, decision="revise")
+        self.assertEqual(self.post(self.url, rev).status_code, 422)
+        self.assertEqual(
+            self.post(self.url, dict(rev, comment="Resumir")).status_code, 200
+        )
+        newer = self.publish(3)
+        self.assertEqual(
+            self.post(self.url, dict(self.data, request_id=str(uuid4()))).status_code,
+            409,
+        )
+        self.assertEqual(self.post(self.url, newer).status_code, 200)
+        self.assertTrue(self.post(self.url, newer).json()["replay"])
+
+    def test_concurrent(self):
+        with ThreadPoolExecutor(4) as pool:
+            statuses = list(
+                pool.map(
+                    lambda i: (
+                        self.post(
+                            self.url, dict(self.data, request_id=str(uuid4()))
+                        ).status_code
+                    ),
+                    range(4),
+                )
+            )
+        self.assertEqual(sorted(statuses), [200, 409, 409, 409])
+        with db() as c:
+            self.assertEqual(
+                c.execute(
+                    "select count(*) n from jobs where item_id=%s and kind='approve'",
+                    (self.id,),
+                ).fetchone()["n"],
+                1,
+            )
+
+    def test_reject(self):
+        self.assertEqual(
+            self.post(self.url, dict(self.data, decision="reject")).status_code, 200
+        )
+        with db() as c:
+            self.assertFalse(
+                c.execute(
+                    "select 1 from jobs where item_id=%s and status='queued'",
+                    (self.id,),
+                ).fetchone()
+            )
+
+    def test_media(self):
+        self.assertEqual(
+            self.post(
+                self.url, self.publish(3, ["https://example.org/file"])
+            ).status_code,
+            409,
+        )
+
+    def test_expired(self):
+        code = secrets.token_urlsafe()
+        with db() as c:
+            c.execute(
+                "insert into pairing values(%s,now()-interval '1 second')", (sha(code),)
+            )
+        self.assertEqual(
+            self.post("/v1/pair", {"name": "test", "code": code}).status_code, 401
+        )
+
+    def test_change(self):
+        with self.http.websocket_connect("/v1/events", headers=self.headers) as ws:
+            self.assertEqual(self.post("/v1/pause", {"paused": True}).status_code, 200)
+            self.assertEqual(ws.receive_json(), {"type": "refresh"})

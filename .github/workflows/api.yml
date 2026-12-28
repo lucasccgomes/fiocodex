@@ -1,0 +1,29 @@
+name: API
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: fio_test
+          POSTGRES_USER: fio
+          POSTGRES_PASSWORD: ephemeral-ci
+        ports:
+          - 5432:5432
+        options: --health-cmd "pg_isready -U fio -d fio_test" --health-interval 3s --health-retries 15
+    env:
+      PGHOST: 127.0.0.1
+      PGUSER: fio
+      PGDATABASE: fio_test
+      PGPASSWORD: ephemeral-ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r backend/requirements.txt httpx==0.28.1
+      - run: cd backend && python -m unittest discover -v
