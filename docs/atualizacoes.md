@@ -19,3 +19,7 @@ infrastructure/publish-android.sh v0.1.3 /caminho/notas.md
 O script publica uma release com o APK assinado. Um push comum não distribui versões em desenvolvimento. A chave do piloto é a mesma chave local usada na primeira compilação de depuração, para preservar os vínculos existentes. A compilação distribuída é release, sem depuração. Proteja a chave original e mantenha cópia privada segura. Uma nova chave de depuração, mesmo com o mesmo nome, não é compatível. Antes de distribuir fora do piloto, planeje uma chave de produção dedicada e a migração de assinatura.
 
 Nunca envie keystores, senhas, tokens ou arquivos de configuração do servidor ao repositório ou aos anexos da release.
+
+## Instalação em andamento
+
+O agendador pode concluir o envio do pacote enquanto o Android ainda faz a verificação. A partir da 0.1.4, há uma segunda checagem programada para 15 minutos depois. Se a versão continuar antiga e a sessão estiver aberta, o app avisa que a confirmação está pendente. O Android pode atrasar esse aviso para economizar bateria. Confira os pedidos de confirmação e o Play Protect. Mantenha as proteções ligadas. A nova versão só está confirmada quando aparecer nas informações do aplicativo no Android.

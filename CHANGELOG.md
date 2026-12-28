@@ -1,5 +1,13 @@
 # Histórico
 
+## 0.1.5 piloto
+
+- A confirmação depende da versão instalada. A entrega ao instalador é registrada como envio.
+
+## 0.1.4 manutenção local
+
+- O aplicativo informa a origem da versão ao Android, acompanha a sessão e avisa quando a verificação permanece pendente por 15 minutos. Uma atualização mais recente permite descartar a sessão obsoleta.
+
 ## 0.1.3 piloto
 
 - Primeira versão distribuída pelo canal automático do GitHub. Mantém o certificado original e desativa a depuração.

@@ -6,6 +6,14 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AppUpdatesTest {
+    @Test fun onlyInstalledVersionsConfirmUpdates() {
+        assertFalse(AppUpdates.updateConfirmed(null, 6))
+        assertFalse(AppUpdates.updateConfirmed(5, 6))
+        assertFalse(AppUpdates.updateConfirmed(5, -1))
+        assertTrue(AppUpdates.updateConfirmed(6, 6))
+        assertTrue(AppUpdates.updateConfirmed(7, 6))
+    }
+
     @Test fun comparesNumbersInsteadOfStrings() {
         assertTrue(AppUpdates.newer("v0.1.10", "0.1.9"))
         assertTrue(AppUpdates.newer("v1.0.0", "0.99.99"))

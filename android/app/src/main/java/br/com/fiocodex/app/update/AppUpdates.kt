@@ -101,6 +101,9 @@ object AppUpdates {
 
     internal fun isValidReleaseTag(tag: String): Boolean = SEMVER_TAG_REGEX.matches(tag.trim())
 
+    internal fun updateConfirmed(installed: Long?, target: Long): Boolean =
+        target > 0 && installed != null && installed >= target
+
     internal fun newer(tag: String, installed: String): Boolean {
         if (!isValidReleaseTag(tag)) return false
         val next = tag.drop(1).split('.').map { it.toIntOrNull() ?: return false }
@@ -466,12 +469,15 @@ class AppUpdateWorker(
         return try { checkUpdate() } finally { running.set(false) }
     }
 
+    // Success here is for the submission only. PackageInstaller reports the final result.
+    private fun submitted() = Result.success(androidx.work.workDataOf("installation" to "submitted"))
+
     private suspend fun checkUpdate(): Result = withContext(Dispatchers.IO) {
         val context = applicationContext
         val prefs = context.getSharedPreferences(AppUpdates.PREFS_NAME, Context.MODE_PRIVATE)
         val active = prefs.getInt(AppUpdates.KEY_ACTIVE_SESSION_ID, -1)
         val target = prefs.getLong(AppUpdates.KEY_PENDING_VERSION_CODE, -1)
-        if (target in 1L..BuildConfig.VERSION_CODE.toLong()) {
+        if (AppUpdates.updateConfirmed(BuildConfig.VERSION_CODE.toLong(), target)) {
             // A replacement through another channel made the old session obsolete.
             if (active >= 0) AppUpdates.abandonSessionQuietly(context.packageManager.packageInstaller, active)
             AppUpdates.cancelInstallFollowUp(context)
@@ -491,7 +497,7 @@ class AppUpdateWorker(
             if (context.packageManager.canRequestPackageInstalls()) {
                 AppUpdates.cancelUpdateNotifications(context)
                 val committed = AppUpdates.commitUpdateSession(context, cachedApk, cachedVersion)
-                return@withContext if (committed) Result.success() else Result.retry()
+                return@withContext if (committed) submitted() else Result.retry()
             }
         }
 
@@ -566,7 +572,7 @@ class AppUpdateWorker(
 
             AppUpdates.cancelUpdateNotifications(context)
             val committed = AppUpdates.commitUpdateSession(context, targetFile, validatedVersion)
-            if (committed) Result.success() else Result.retry()
+            if (committed) submitted() else Result.retry()
         } catch (_: SecurityException) {
             Result.failure()
         } catch (_: IOException) {
@@ -693,7 +699,7 @@ class AppUpdateFollowUpWorker(
         }
 
         val installedVersion = AppUpdates.getInstalledVersionCode(context)
-        if (installedVersion != null && installedVersion >= targetVersion) {
+        if (AppUpdates.updateConfirmed(installedVersion, targetVersion)) {
             AppUpdates.cancelAllUpdateNotifications(context)
             AppUpdates.clearPendingState(context, deleteFile = true)
             return@withContext Result.success()
@@ -706,13 +712,11 @@ class AppUpdateFollowUpWorker(
             null
         }
 
-
         if (sessionInfo == null) {
             AppUpdates.clearPendingState(context, deleteFile = false)
             NotificationManagerCompat.from(context).cancel(NOTIF_FOLLOW_UP_ID)
             return@withContext Result.success()
         }
-
 
         val committedAt = prefs.getLong(KEY_SESSION_COMMITTED_AT, 0L)
         val elapsedMs = if (committedAt > 0L) {
@@ -726,7 +730,6 @@ class AppUpdateFollowUpWorker(
             AppUpdates.scheduleInstallFollowUp(context, delayMs = remainingMs)
             return@withContext Result.success()
         }
-
 
         AppUpdates.notifyVerificationPending(context)
         Result.success()
@@ -774,7 +777,6 @@ internal fun AppUpdates.isVersionDeclinedOrBlocked(context: Context, versionCode
         .getLong(KEY_BLOCKED_VERSION_CODE, -1L)
     return blocked == versionCode
 }
-
 
 internal fun AppUpdates.cancelAllUpdateNotifications(context: Context) {
     cancelUpdateNotifications(context)
