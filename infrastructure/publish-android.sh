@@ -21,4 +21,6 @@ tag=$(sed -n "s/^package: .*versionName='\([^']*\)'.*/v\1/p" <<<"$info")
 dest="android/app/build/FioCodex-$tag.apk"
 cp "$apk" "$dest"
 sha256sum "$dest"
-gh release create "$tag" "$dest" --repo "$repo" --target "$head" --title "FioCodex $tag" --notes-file "${2:?Release notes file}"
+manifest=android/app/build/fiocodex-update.json
+printf '{"tag_name":"%s","size":%s,"sha256":"%s"}\n' "$tag" "$(stat -c %s "$dest")" "$(sha256sum "$dest" | cut -d' ' -f1)" > "$manifest"
+gh release create "$tag" "$dest" "$manifest" --repo "$repo" --target "$head" --title "FioCodex $tag" --notes-file "${2:?Release notes file}"

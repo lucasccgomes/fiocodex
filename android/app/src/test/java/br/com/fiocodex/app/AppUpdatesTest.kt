@@ -6,6 +6,27 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AppUpdatesTest {
+    @Test fun releaseUsesStaticFile() {
+        val url = AppUpdates.RELEASES_LATEST_URL.toHttpUrl()
+        assertEquals("github.com", url.host)
+        assertTrue(url.encodedPath.endsWith("/releases/latest/download/fiocodex-update.json"))
+        assertFalse(AppUpdates.isAllowedGitHubUrl("https://api.github.com/".toHttpUrl()))
+    }
+
+    @Test fun rejectsInvalidSizeAndModifiedFiles() {
+        val file = java.io.File.createTempFile("fio", ".apk")
+        val digest = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        try {
+            file.writeText("abc")
+            assertTrue(AppUpdates.matchesRelease(file, 3, digest))
+            assertFalse(AppUpdates.matchesRelease(file, 2, digest))
+            assertFalse(AppUpdates.validMetadata(AppUpdates.MAX_APK_BYTES + 1, digest))
+            assertFalse(AppUpdates.validMetadata(3, "bad"))
+            file.writeText("xyz")
+            assertFalse(AppUpdates.matchesRelease(file, 3, digest))
+        } finally { file.delete() }
+    }
+
     @Test fun onlyInstalledVersionsConfirmUpdates() {
         assertFalse(AppUpdates.updateConfirmed(null, 6))
         assertFalse(AppUpdates.updateConfirmed(5, 6))

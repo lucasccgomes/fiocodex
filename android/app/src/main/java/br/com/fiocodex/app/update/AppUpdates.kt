@@ -44,7 +44,7 @@ import java.util.concurrent.TimeUnit
 
 object AppUpdates {
     internal const val RELEASES_LATEST_URL =
-        "https://api.github.com/repos/lucasccgomes/fiocodex/releases/latest"
+        "https://github.com/lucasccgomes/fiocodex/releases/latest/download/fiocodex-update.json"
     internal const val MAX_APK_BYTES = 150L * 1024L * 1024L
     internal const val MAX_REDIRECTS = 5
     internal const val PERIODIC_WORK_NAME = "fiocodex_periodic_app_update"
@@ -61,11 +61,9 @@ object AppUpdates {
     private val SEMVER_TAG_REGEX = Regex("^v\\d+\\.\\d+\\.\\d+$")
 
     private val ALLOWED_GITHUB_HOSTS = setOf(
-        "api.github.com",
         "github.com",
         "objects.githubusercontent.com",
-        "release-assets.githubusercontent.com",
-        "uploads.github.com"
+        "release-assets.githubusercontent.com"
     )
 
     fun schedule(context: Context) {
@@ -114,6 +112,23 @@ object AppUpdates {
     }
 
     internal fun expectedAssetName(tag: String): String = "FioCodex-${tag.trim()}.apk"
+
+    internal fun validMetadata(size: Long, digest: String): Boolean =
+        size in 1..MAX_APK_BYTES && Regex("[a-f0-9]{64}").matches(digest)
+
+    internal fun matchesRelease(file: File, size: Long, digest: String): Boolean {
+        if (!file.isFile || !validMetadata(size, digest) || file.length() != size) return false
+        val sha = MessageDigest.getInstance("SHA-256")
+        file.inputStream().buffered().use { input ->
+            val buffer = ByteArray(65536)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                sha.update(buffer, 0, count)
+            }
+        }
+        return sha.digest().joinToString("") { "%02x".format(it) } == digest
+    }
 
     internal fun isAllowedGitHubUrl(url: HttpUrl?): Boolean {
         if (url == null || !url.isHttps || url.port != 443 || url.username.isNotEmpty() || url.password.isNotEmpty()) return false
@@ -510,30 +525,10 @@ class AppUpdateWorker(
             }
 
             val expectedAsset = AppUpdates.expectedAssetName(tagName)
-            val assets = releaseJson.optJSONArray("assets") ?: return@withContext Result.success()
-            var downloadUrl: String? = null
-            var declaredSize = -1L
-
-            for (i in 0 until assets.length()) {
-                val asset = assets.optJSONObject(i) ?: continue
-                if (asset.optString("name", "") == expectedAsset) {
-                    val url = asset.optString("browser_download_url", "").trim()
-                    val size = asset.optLong("size", -1L)
-                    if (url.isNotBlank()) {
-                        downloadUrl = url
-                        declaredSize = size
-                        break
-                    }
-                }
-            }
-
-            if (downloadUrl.isNullOrBlank()) {
-                return@withContext Result.success()
-            }
-            if (downloadUrl != "https://github.com/lucasccgomes/fiocodex/releases/download/$tagName/$expectedAsset" ||
-                declaredSize !in 1..AppUpdates.MAX_APK_BYTES) {
-                return@withContext Result.success()
-            }
+            val declaredSize = releaseJson.optLong("size", -1L)
+            val digest = releaseJson.optString("sha256", "")
+            if (!AppUpdates.validMetadata(declaredSize, digest)) return@withContext Result.failure()
+            val downloadUrl = "https://github.com/lucasccgomes/fiocodex/releases/download/$tagName/$expectedAsset"
 
             val updatesDir = File(context.cacheDir, "updates").apply { mkdirs() }
             val tempFile = File(updatesDir, "$expectedAsset.part")
@@ -556,6 +551,10 @@ class AppUpdateWorker(
                 }
             }
 
+            if (!AppUpdates.matchesRelease(targetFile, declaredSize, digest)) {
+                targetFile.delete()
+                return@withContext Result.failure()
+            }
             val validatedVersion = AppUpdates.validateDownloadedApk(context, targetFile)
             if (validatedVersion == null) {
                 targetFile.delete()
@@ -586,12 +585,12 @@ class AppUpdateWorker(
         AppUpdates.executeWithRestrictedRedirects(
             client = client,
             initialUrl = AppUpdates.RELEASES_LATEST_URL,
-            acceptHeader = "application/vnd.github+json"
+            acceptHeader = "application/octet-stream"
         ).use { response ->
             if (response.code == 404) return JSONObject()
             if (!response.isSuccessful) return null
             val source = response.body?.source() ?: return null
-            if (source.request(1024L * 1024L + 1L)) throw SecurityException("Metadados acima do limite.")
+            if (source.request(4097L)) throw SecurityException("Metadados acima do limite.")
             val body = source.readUtf8()
             if (body.isBlank()) return null
             return runCatching { JSONObject(body) }.getOrNull()
