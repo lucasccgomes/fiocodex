@@ -1,0 +1,45 @@
+# FioCodex Android
+
+Aplicativo Android nativo em **Kotlin + Jetpack Compose Material 3** implementando o contrato `docs/api.md` e a identidade visual e fluxos de `design/v01.js` (temas **Claro / Warm Paper**, **Escuro / Graphite Slate** e **Automático**).
+
+## Requisitos de build
+
+- **Gradle local**: `9.4.1` (não há `gradle-wrapper.jar` binário no repositório; use o `gradle` 9.4.1 instalado localmente).
+- **Android Gradle Plugin**: `9.2.1` (Kotlin embutido).
+- **Kotlin Compose / Serialization Plugin**: `2.2.10`.
+- **Android SDK**: `compileSdk = 37`, `minSdk = 28`, `targetSdk = 36`.
+- **JDK**: Java 17 (compatível com JDK 17+).
+
+## Como compilar e testar localmente
+
+A partir da pasta `android/`:
+
+```bash
+# Executar testes unitários JVM (cliente HTTPS, regras de domínio e modo demonstrativo)
+gradle testDebugUnitTest
+
+# Compilar APK de debug
+gradle assembleDebug
+
+# Instalar em dispositivo conectado via ADB
+gradle installDebug
+```
+
+## Arquitetura e recursos implementados
+
+- **Cliente HTTP/HTTPS real (`FioCodexApiClient.kt`)**:
+  - Exige `HTTPS` sem barra final, envia `Authorization: Bearer <token>` (exceto `/health` e `/v1/pair`) e nunca registra token, código de pareamento ou conteúdo privado em logs.
+  - Implementa `GET /health`, `POST /v1/pair`, `GET /v1/state`, `POST /v1/items`, `POST /v1/items/{id}/messages`, `POST /v1/items/{id}/decision`, `POST /v1/categories`, `PATCH /v1/categories/{id}`, `DELETE /v1/devices/{id}`, `POST /v1/pause` e WebSocket `WSS /v1/events` com fallback por polling em primeiro plano.
+  - Trata `401` (revogação/novo pareamento), `403`, `409` (conflito de versão + recarga automática), `422`, `429` e perda de conexão após envio (`UncertainOutcome`, bloqueando reenvio até consultar `/v1/state`).
+- **Segurança local (`SecureSessionStore.kt`, `BiometricGate.kt`, `NotificationHelper.kt`)**:
+  - Token e cache offline criptografados com chave AES-256-GCM no **Android Keystore**.
+  - Pareamento via leitor de **QR Code** (CameraX + ZXing) ou JSON/manual com confirmação explícita de domínio antes de conectar.
+  - Biometria local (`BiometricPrompt`) antes de decisões sensíveis (`publish`, `push`, `pr`, `deploy`, pareamento e revogação de dispositivo).
+  - Notificações locais por categoria com `VISIBILITY_PRIVATE` sem expor conteúdo privado na tela bloqueada.
+- **Fluxos completos (`design/v01.js`)**:
+  - Central de demandas, busca e histórico auditável, categorias/subcategorias, nova demanda com seleção de IA, alertas e tema.
+  - LinkedIn com subcategorias isoladas (`Syncra`, `Dia a Dia` e personalizadas), prévia completa com mídia HTTPS, diff entre versões, confirmação pública explícita (`public_consent = true`), revisão com comentário obrigatório, recusa e recibo auditável.
+  - Projetos, conversa isolada por tarefa e gates Git independentes (`plan`, `edit`, `commit`, `push`, `pr`, `deploy`).
+  - Painel de IAs e consumo (Hoje / Mês / Por projeto) sem exibir cota ou tokens desconhecidos como zero.
+  - Painel de servidor, pausa de automações, tela de offline/resultado incerto e gestão de dispositivos pareados.
+  - **Modo Demonstrativo separado** com dados 100% fictícios, claramente identificado por banner e isolado do servidor real.

@@ -29,3 +29,15 @@ Para testar, use Python 3.12 e PostgreSQL 17 em um banco isolado chamado fio_tes
 pip install -r requirements.txt httpx==0.28.1
 PGDATABASE=fio_test python -m unittest discover -v
 ```
+
+## Android
+
+O [cliente Android](android/README.md) usa Kotlin e Jetpack Compose. Para experimentar o fluxo sem servidor, selecione **Abrir modo demonstrativo** na tela de pareamento. Os dados dessa sessão são simulados. O tema segue o sistema ou pode ser fixado em claro ou escuro.
+
+O APK de depuração exige Android 9 ou superior. Compile no diretório android com Java 17, Gradle 9.4.1 e a plataforma Android 37.
+
+```sh
+gradle :app:testDebugUnitTest :app:assembleDebug
+```
+
+As notificações locais dependem de sincronização em primeiro plano. Entrega em segundo plano via FCM, login Cloudflare no aparelho e validação em rede móvel continuam pendentes. Não use a compilação de depuração em produção.

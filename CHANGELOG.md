@@ -1,0 +1,8 @@
+# Histórico
+
+## 0.1.0 em desenvolvimento
+
+- Gemini criou os protótipos claro e escuro e implementou o cliente Android com modo demonstrativo, pareamento e decisões por versão.
+- Codex validou os fluxos, integrou o Android, reforçou a validação das origens HTTPS e implementou a API, o armazenamento e as métricas.
+- O modelo Flint 1.1 gratuito via OpenRouter revisou o plano de segurança. A revisão não equivale a uma auditoria de produção.
+- Testes locais em PostgreSQL 17 e na JVM. A validação em aparelho e o acesso externo continuam pendentes.

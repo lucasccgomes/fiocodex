@@ -1,0 +1,200 @@
+package br.com.fiocodex.app.data
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+@Serializable
+data class HealthResponse(
+    val ok: Boolean = false
+)
+
+@Serializable
+data class PairingQrPayload(
+    val url: String = "",
+    val code: String = ""
+)
+
+@Serializable
+data class PairRequest(
+    val code: String,
+    val name: String = "Android"
+)
+
+@Serializable
+data class PairResponse(
+    val token: String,
+    @SerialName("device_id") val deviceId: String,
+    @SerialName("expires_at") val expiresAt: String = ""
+)
+
+@Serializable
+data class AppStateResponse(
+    val items: List<WorkItem> = emptyList(),
+    val categories: List<CategoryItem> = emptyList(),
+    val devices: List<DeviceItem> = emptyList(),
+    val models: List<ModelUsage> = emptyList(),
+    val events: List<AuditEvent> = emptyList(),
+    val messages: List<ItemMessage> = emptyList(),
+    val server: ServerStatus = ServerStatus()
+)
+
+@Serializable
+data class WorkItem(
+    val id: String,
+    val category: String = "",
+    val subcategory: String = "",
+    val title: String = "",
+    val body: String = "",
+    val model: String? = null,
+    val action: String = "chat",
+    val target: String? = null,
+    val status: String = "request",
+    val version: Int = 1,
+    val digest: String = "",
+    @SerialName("updated_at") val updatedAt: String = "",
+    @SerialName("previous_body") val previousBody: String? = null,
+    val media: List<String> = emptyList(),
+    val branch: String? = null,
+    val diff: String? = null
+) {
+    val canDecide: Boolean
+        get() = status.equals("pending", ignoreCase = true)
+
+    val isPublishAction: Boolean
+        get() = action.equals("publish", ignoreCase = true)
+
+    val isGitAction: Boolean
+        get() = action.lowercase() in setOf("plan", "edit", "commit", "push", "pr", "deploy")
+
+    val isSensitiveAction: Boolean
+        get() = action.lowercase() in setOf("publish", "push", "pr", "deploy")
+
+    val versionLabel: String
+        get() = "v$version"
+
+    val shortDigest: String
+        get() = if (digest.isBlank()) "sem-hash" else "#${digest.take(8)}"
+}
+
+@Serializable
+data class CategoryItem(
+    val id: String,
+    val name: String,
+    val parent: String = "",
+    val muted: Boolean = false,
+    val archived: Boolean = false
+)
+
+@Serializable
+data class DeviceItem(
+    val id: String,
+    val name: String,
+    val current: Boolean = false,
+    @SerialName("expires_at") val expiresAt: String = ""
+)
+
+@Serializable
+data class ProjectUsage(
+    val project: String,
+    val calls: Long? = null,
+    val tokens: Long? = null
+)
+
+@Serializable
+data class ModelUsage(
+    val name: String,
+    val status: String = "unknown",
+    @SerialName("calls_today") val callsToday: Long? = null,
+    @SerialName("tokens_today") val tokensToday: Long? = null,
+    @SerialName("calls_month") val callsMonth: Long? = null,
+    @SerialName("tokens_month") val tokensMonth: Long? = null,
+    @SerialName("quota_percent") val quotaPercent: Double? = null,
+    @SerialName("reset_at") val resetAt: String? = null,
+    val projects: List<ProjectUsage> = emptyList()
+)
+
+@Serializable
+data class AuditEvent(
+    val id: String,
+    @SerialName("item_id") val itemId: String? = null,
+    val kind: String = "",
+    val version: Int? = null,
+    @SerialName("created_at") val createdAt: String = ""
+)
+
+@Serializable
+data class ItemMessage(
+    val id: String,
+    @SerialName("item_id") val itemId: String,
+    val body: String,
+    val author: String = "",
+    @SerialName("created_at") val createdAt: String = ""
+)
+
+@Serializable
+data class ServerStatus(
+    val paused: Boolean = false,
+    @SerialName("cpu_percent") val cpuPercent: Double? = null,
+    @SerialName("ram_percent") val ramPercent: Double? = null,
+    @SerialName("disk_percent") val diskPercent: Double? = null,
+    val queued: Int? = null,
+    val services: List<String> = emptyList()
+)
+
+@Serializable
+data class CreateItemRequest(
+    val category: String,
+    val subcategory: String,
+    val title: String,
+    val body: String,
+    val model: String
+)
+
+@Serializable
+data class CreateMessageRequest(
+    val body: String
+)
+
+@Serializable
+data class DecisionRequest(
+    val version: Int,
+    val digest: String,
+    val decision: String,
+    val comment: String = "",
+    @SerialName("request_id") val requestId: String,
+    @SerialName("public_consent") val publicConsent: Boolean = false
+)
+
+@Serializable
+data class CreateCategoryRequest(
+    val name: String,
+    val parent: String = ""
+)
+
+@Serializable
+data class UpdateCategoryRequest(
+    val name: String? = null,
+    val muted: Boolean? = null,
+    val archived: Boolean? = null
+)
+
+@Serializable
+data class PauseRequest(
+    val paused: Boolean
+)
+
+@Serializable
+data class ApiErrorEnvelope(
+    val detail: String? = null
+)
+
+enum class ThemePreference(val storageValue: String, val label: String) {
+    SYSTEM("system", "Automático"),
+    LIGHT("light", "Claro"),
+    DARK("dark", "Escuro");
+
+    companion object {
+        fun fromStorage(value: String?): ThemePreference =
+            entries.firstOrNull { it.storageValue == value } ?: SYSTEM
+    }
+}
