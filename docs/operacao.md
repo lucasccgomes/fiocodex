@@ -55,3 +55,15 @@ Para quem usa o registro agregado do Antigravity, a consulta abaixo importa apen
 ```sh
 python3 infrastructure/router_totals.py /caminho/usage.sqlite3 | docker compose exec -T api python admin.py router-totals
 ```
+
+## Processar rascunhos
+
+O adaptador infrastructure/drafts.py é executado no host, na raiz do Compose. O operador define o comando fixo do Codex. Nunca monte o socket Docker dentro da API. O adaptador usa uma sessão efêmera, sem subagentes, memória, busca web ou ferramentas de shell habilitadas. Para processar no máximo um pedido por chamada, com o CLI autenticado no host, use o comando abaixo.
+
+```sh
+python3 infrastructure/drafts.py codex
+```
+
+Um timer pode chamar o adaptador a cada 30 segundos. A fila começa pausada. Só retome quando quiser autorizar o processamento dos pedidos direcionados ao Codex. Cada pedido inclui título, categoria, subcategoria, versão e as oito últimas mensagens do próprio item. Uma solicitação de LinkedIn gera uma proposta de publicação pública no perfil pessoal. Nas demais categorias, gera um plano. O resultado exige nova decisão. Um comentário isolado fica no histórico. Use a ação de revisão para solicitar uma nova versão.
+
+As decisões aprovadas ficam na fila de execução, sem consumidor de publicação, Git ou deploy. O adaptador não processa outras IAs. Em falha de geração, a tarefa fica incerta e não é reenviada. Se o processo for interrompido após reservar uma tarefa, o operador deve conferir o estado antes de qualquer retomada.

@@ -6,3 +6,4 @@
 - Codex validou os fluxos, integrou o Android, reforçou a validação das origens HTTPS e implementou a API, o armazenamento e as métricas.
 - O modelo Flint 1.1 gratuito via OpenRouter revisou o plano de segurança. A revisão não equivale a uma auditoria de produção.
 - Testes locais em PostgreSQL 17 e na JVM. A validação em aparelho e o acesso externo continuam pendentes.
+- O adaptador de texto processa pedidos e revisões direcionados ao Codex. Uma resposta vira uma proposta pendente. Ações públicas permanecem separadas.

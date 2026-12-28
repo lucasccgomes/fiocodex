@@ -164,3 +164,35 @@ class TestAPI(unittest.TestCase):
         router = next(m for m in items if m["name"] == "OpenRouter")
         self.assertEqual((router["calls_today"], router["tokens_month"]), (3, 75))
         self.assertIsNone(router["quota_percent"])
+
+    def test_draft_worker(self):
+        from queue_ops import claim, finish
+
+        with db() as c:
+            c.execute("update config set paused=true")
+            self.assertIsNone(claim(c))
+            c.execute("update jobs set status='done' where status='queued'")
+        item = self.post(
+            "/v1/items",
+            {
+                "category": "LinkedIn",
+                "subcategory": "Dia a Dia",
+                "model": "Codex",
+                "body": "Ideia",
+                "title": "Pauta",
+            },
+        ).json()["id"]
+        with db() as c:
+            c.execute("update config set paused=false")
+            task = claim(c)
+            self.assertEqual(str(task["item_id"]), item)
+            self.assertIsNone(claim(c))
+            finish(c, task["id"], {"body": "Rascunho", "tokens": 123})
+            self.assertIsNone(claim(c))
+            with self.assertRaises(ValueError):
+                finish(c, task["id"], {"body": "Outro"})
+            version = c.execute(
+                "select status,version from items where id=%s", (item,)
+            ).fetchone()
+            self.assertEqual(version, {"status": "pending", "version": 2})
+            c.execute("update config set paused=true")
