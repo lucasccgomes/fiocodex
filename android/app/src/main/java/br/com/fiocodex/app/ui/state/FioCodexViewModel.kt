@@ -62,7 +62,6 @@ class FioCodexViewModel(application: Application) : AndroidViewModel(application
     val uiState: StateFlow<FioCodexUiState> = _uiState.asStateFlow()
 
     private var pollingJob: Job? = null
-    private var lastPendingCount: Int = -1
 
     init {
         NotificationHelper.ensureChannels(application)
@@ -295,7 +294,6 @@ class FioCodexViewModel(application: Application) : AndroidViewModel(application
             try {
                 val demo = _uiState.value.isDemoMode
                 val state = repository.fetchState(demo = demo)
-                notifyIfNewPending(state)
                 _uiState.update {
                     it.copy(
                         appState = state,
@@ -511,24 +509,6 @@ class FioCodexViewModel(application: Application) : AndroidViewModel(application
                 bannerMessage = if (offline) "Simulação offline ativada (decisões bloqueadas)." else "Conexão simulada restaurada."
             )
         }
-    }
-
-    private fun notifyIfNewPending(state: AppStateResponse) {
-        val mutedCategories = state.categories.filter { it.muted }.map { it.parent to it.name }.toSet()
-        val unmutedPending = state.items.filter { item ->
-            item.canDecide &&
-                ("" to item.category) !in mutedCategories &&
-                (item.category to item.subcategory) !in mutedCategories
-        }
-        if (lastPendingCount >= 0 && unmutedPending.size > lastPendingCount) {
-            val hint = unmutedPending.firstOrNull()?.category.orEmpty()
-            NotificationHelper.notifyPendingUpdates(
-                getApplication(),
-                unmutedPending.size,
-                hint
-            )
-        }
-        lastPendingCount = unmutedPending.size
     }
 
     private fun handleException(ex: Exception) {

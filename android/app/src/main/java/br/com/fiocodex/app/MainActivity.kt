@@ -1,5 +1,6 @@
 package br.com.fiocodex.app
 
+import br.com.fiocodex.app.alerts.ApprovalService
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -24,6 +25,7 @@ class MainActivity : FragmentActivity() {
     override fun onStart() {
         super.onStart()
         br.com.fiocodex.app.update.AppUpdates.schedule(applicationContext)
+        ApprovalService.startIfEligible(this)
         viewModel.startRealtimeSync()
     }
 

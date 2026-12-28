@@ -1,5 +1,6 @@
 package br.com.fiocodex.app
 
+import br.com.fiocodex.app.alerts.ApprovalService
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -55,8 +56,10 @@ fun FioCodexApp(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val notificationPermission = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
-    ) { }
+    ) { granted -> if (granted) ApprovalService.startIfEligible(activity) }
     LaunchedEffect(uiState.isPaired, uiState.isDemoMode) {
+        if (uiState.isPaired && !uiState.isDemoMode) ApprovalService.startIfEligible(activity)
+        else if (!uiState.isLoading) ApprovalService.stop(activity)
         if (android.os.Build.VERSION.SDK_INT >= 33 && uiState.isPaired && !uiState.isDemoMode) {
             val prefs = activity.getPreferences(android.content.Context.MODE_PRIVATE)
             val permission = android.Manifest.permission.POST_NOTIFICATIONS

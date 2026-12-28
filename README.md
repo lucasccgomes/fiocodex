@@ -46,4 +46,4 @@ gradle :app:testDebugUnitTest :app:assembleDebug
 
 A partir da versão 0.1.1, o aplicativo reconhece o desafio do Cloudflare Access antes de parear. Veja o [guia de acesso externo](docs/operacao.md#acesso-externo).
 
-As notificações locais dependem de sincronização em primeiro plano. Entrega em segundo plano via FCM, validação do login no aparelho e teste em rede móvel continuam pendentes. Não use a compilação de depuração em produção.
+Desde a 0.2.0, os alertas de aprovação usam um serviço visível no Android. Consulte as [condições para receber alertas com o app fechado](android/README.md#aprovações-em-segundo-plano).

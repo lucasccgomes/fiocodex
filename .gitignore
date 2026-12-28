@@ -24,3 +24,4 @@ __pycache__/
 compose.override.yaml
 *.sqlite3
 /releases/
+/reports/

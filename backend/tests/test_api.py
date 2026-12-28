@@ -66,6 +66,25 @@ class TestAPI(unittest.TestCase):
             "public_consent": True,
         }
 
+    def test_alerts(self):
+        self.assertEqual(self.http.get("/v1/alerts").status_code, 401)
+        def pending():
+            response = self.http.get("/v1/alerts", headers=self.headers)
+            self.assertEqual(set(response.json()), {"pending"})
+            return response.json()["pending"]
+        key = self.id + ":2"
+        self.assertIn(key, pending())
+        with db() as c:
+            c.execute("update categories set muted=true where parent='LinkedIn' and name='Syncra Web'")
+        try:
+            self.assertNotIn(key, pending())
+        finally:
+            with db() as c:
+                c.execute("update categories set muted=false where parent='LinkedIn' and name='Syncra Web'")
+        self.assertIn(key, pending())
+        self.post(self.url, {**self.data, "decision": "reject"})
+        self.assertNotIn(key, pending())
+
     def test_security(self):
         for path in ("/v1/updates/latest", "/v1/updates/v1.2.3.apk"):
             self.assertEqual(self.http.get(path).status_code, 401)

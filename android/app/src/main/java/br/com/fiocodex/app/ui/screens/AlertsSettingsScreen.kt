@@ -1,5 +1,6 @@
 package br.com.fiocodex.app.ui.screens
 
+import br.com.fiocodex.app.alerts.ApprovalService
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -36,6 +37,10 @@ fun AlertsSettingsScreen(
     onToggleCategoryMuted: (categoryId: String, muted: Boolean) -> Unit,
     onOpenPauseAutomations: () -> Unit
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val enabled = androidx.compose.runtime.remember {
+        androidx.compose.runtime.mutableStateOf(!ApprovalService.isPausedByUser(context))
+    }
     val p = FioTheme.palette
     val activeCategories = uiState.appState.categories.filter { !it.archived }
 
@@ -44,6 +49,19 @@ fun AlertsSettingsScreen(
         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
+        if (uiState.isPaired && !uiState.isDemoMode) item {
+            FioCard {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Aprovações em segundo plano", Modifier.weight(1f), color = p.text)
+                    Switch(checked = enabled.value, onCheckedChange = { active ->
+                        enabled.value = active
+                        if (active) ApprovalService.startIfEligible(context, true)
+                        else ApprovalService.stop(context, true)
+                    })
+                }
+                Text("Na tela bloqueada, o aviso omite o conteúdo do pedido.", color = p.textSec, fontSize = 12.sp)
+            }
+        }
         item {
             FioCard {
                 Text(

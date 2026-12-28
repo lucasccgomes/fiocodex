@@ -1,5 +1,9 @@
 # Histórico
 
+## 0.2.0 piloto
+
+- Notificações de aprovação por versão com tela bloqueada, conexão em segundo plano e pausa em Alertas & Tema.
+
 ## 0.1.9 piloto
 
 - Avisos do servidor podem iniciar a verificação mesmo quando uma tentativa de rede anterior está em espera.

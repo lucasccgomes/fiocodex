@@ -570,3 +570,16 @@ async def changes(ws: WebSocket):
         await ws.close(1008)
     except WebSocketDisconnect:
         return
+
+
+@app.get("/v1/alerts")
+def alerts(s: Session):
+    rows = s[0].execute("""
+        select i.id, i.version from items i
+        where i.status='pending' and not exists (
+          select 1 from categories c where (c.archived or c.muted)
+          and ((c.parent='' and c.name=i.category)
+            or (c.parent=i.category and c.name=i.subcategory))
+        ) order by i.updated_at desc limit 500
+    """).fetchall()
+    return {"pending": [f"{r['id']}:{r['version']}" for r in rows]}

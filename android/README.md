@@ -49,3 +49,9 @@ gradle installDebug
 O cliente usa uma WebView para o login por e-mail quando a origem protegida exige autenticação. A navegação principal fica restrita à origem e ao domínio da equipe identificada no desafio de acesso. O cliente reutiliza o cookie CF_Authorization nas chamadas HTTPS da API e na abertura do WebSocket. O aplicativo não pede a senha do e-mail. O vínculo do aparelho continua obrigatório.
 
 O pareamento interrompido pelo desafio fica em memória. Após a renovação da sessão de um aparelho já vinculado, o app busca o estado atual sem reenviar decisões. Consulte o [roteiro do piloto](../docs/operacao.md#acesso-externo).
+
+## Aprovações em segundo plano
+
+Abra o app pareado e permita notificações. O serviço usa uma conexão WebSocket com o servidor e uma notificação permanente. Para interromper, toque em Pausar. Para retomar, use Alertas & Tema. Na tela bloqueada o aviso omite o conteúdo do pedido e não há botão para aprovar. O servidor filtra categorias silenciadas ou arquivadas antes de enviar identificadores e versões.
+
+Remover a tarefa dos recentes mantém o serviço no Android compatível. Forçar parada, reiniciar o aparelho, perder a sessão do Cloudflare ou restrições de bateria podem interromper a entrega. Reabra o aplicativo e renove o login quando solicitado. O sistema pode atrasar alertas durante o repouso profundo. O serviço usa rede e bateria e não depende de Firebase.
