@@ -75,6 +75,7 @@ object AppUpdates {
             .build()
 
         val periodicRequest = PeriodicWorkRequestBuilder<AppUpdateWorker>(6, TimeUnit.HOURS)
+            .setBackoffCriteria(androidx.work.BackoffPolicy.EXPONENTIAL, 5, TimeUnit.MINUTES)
             .setInitialDelay(6, TimeUnit.HOURS)
             .setConstraints(constraints)
             .build()
@@ -87,6 +88,7 @@ object AppUpdates {
         )
 
         val immediateRequest = OneTimeWorkRequestBuilder<AppUpdateWorker>()
+            .setBackoffCriteria(androidx.work.BackoffPolicy.EXPONENTIAL, 5, TimeUnit.MINUTES)
             .setConstraints(constraints)
             .build()
 

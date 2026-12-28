@@ -1,5 +1,13 @@
 # Histórico
 
+## 0.1.7 piloto
+
+- O app consulta um arquivo estático na release e espaça as novas tentativas quando a rede falha.
+
+## 0.1.6 manutenção local
+
+- A consulta saiu da API REST do GitHub. A publicação gera o manifesto e o app verifica tamanho e SHA-256 antes de entregar o APK assinado ao Android.
+
 ## 0.1.5 piloto
 
 - A confirmação depende da versão instalada. A entrega ao instalador é registrada como envio.

@@ -23,3 +23,9 @@ Nunca envie keystores, senhas, tokens ou arquivos de configuração do servidor 
 ## Instalação em andamento
 
 O agendador pode concluir o envio do pacote enquanto o Android ainda faz a verificação. A partir da 0.1.4, há uma segunda checagem programada para 15 minutos depois. Se a versão continuar antiga e a sessão estiver aberta, o app avisa que a confirmação está pendente. O Android pode atrasar esse aviso para economizar bateria. Confira os pedidos de confirmação e o Play Protect. Mantenha as proteções ligadas. A nova versão só está confirmada quando aparecer nas informações do aplicativo no Android.
+
+## Consulta de versões sem a API do GitHub
+
+Desde a 0.1.6 o app lê [fiocodex-update.json](https://github.com/lucasccgomes/fiocodex/releases/latest/download/fiocodex-update.json), um anexo estático da última release. Essa consulta não usa a cota da API REST nem requer credenciais. O script publica o arquivo e o APK juntos. O manifesto tem até 4 KiB e contém a tag, o tamanho em bytes e o SHA-256 do APK.
+
+O endereço do APK é montado pelo app a partir do repositório fixo e da versão. O app confere o tamanho e o SHA-256 para detectar arquivos corrompidos e verifica separadamente o pacote, a versão e o certificado de assinatura em relação ao app instalado. A partir da 0.1.7, falhas de rede têm espera progressiva nas novas tarefas, começando com cinco minutos. A instalação continua sujeita à verificação do Android.
