@@ -251,6 +251,7 @@ class ApprovalService : Service() {
 
                 val previousSet = loadSeenPending(applicationContext)
                 val newEntries = pendingSet - previousSet
+                if (pendingSet.isEmpty() != previousSet.isEmpty()) br.com.fiocodex.app.ui.components.PersonalIcon.update(applicationContext, pendingSet.isNotEmpty())
                 saveSeenPending(applicationContext, pendingSet)
 
                 if (pendingSet.isEmpty()) NotificationManagerCompat.from(this).cancel(NOTIF_ALERT_ID)

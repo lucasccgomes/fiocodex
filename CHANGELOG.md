@@ -1,5 +1,13 @@
 # Histórico
 
+## 0.2.2 piloto
+
+- Nove expressões locais no widget e na tela inicial, com reações a pendências e aprovações.
+
+## 0.2.1 piloto
+
+- Mascote pessoal animado, widget 1×1 e atalho com indicador de pendências. A foto fica no aparelho e não integra o APK distribuído.
+
 ## 0.2.0 piloto
 
 - Notificações de aprovação por versão com tela bloqueada, conexão em segundo plano e pausa em Alertas & Tema.

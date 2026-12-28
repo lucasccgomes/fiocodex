@@ -1,0 +1,31 @@
+<ViewFlipper xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/mascot" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:autoStart="true" android:flipInterval="175" android:contentDescription="FioCodex"
+    android:animateFirstView="false">
+    <ImageView android:id="@+id/open_eye_0" android:layout_width="match_parent" android:layout_height="match_parent" android:rotation="0" android:scaleType="fitCenter" android:src="@drawable/ic_launcher" />
+    <ImageView android:id="@+id/open_eye_1" android:layout_width="match_parent" android:layout_height="match_parent" android:rotation="0" android:scaleType="fitCenter" android:src="@drawable/ic_launcher" />
+    <ImageView android:id="@+id/open_eye_2" android:layout_width="match_parent" android:layout_height="match_parent" android:rotation="0" android:scaleType="fitCenter" android:src="@drawable/ic_launcher" />
+    <ImageView android:id="@+id/open_eye_3" android:layout_width="match_parent" android:layout_height="match_parent" android:rotation="0" android:scaleType="fitCenter" android:src="@drawable/ic_launcher" />
+    <ImageView android:id="@+id/open_eye_4" android:layout_width="match_parent" android:layout_height="match_parent" android:rotation="0" android:scaleType="fitCenter" android:src="@drawable/ic_launcher" />
+    <ImageView android:id="@+id/open_eye_5" android:layout_width="match_parent" android:layout_height="match_parent" android:rotation="0" android:scaleType="fitCenter" android:src="@drawable/ic_launcher" />
+    <ImageView android:id="@+id/open_eye_6" android:layout_width="match_parent" android:layout_height="match_parent" android:rotation="0" android:scaleType="fitCenter" android:src="@drawable/ic_launcher" />
+    <ImageView android:id="@+id/open_eye_7" android:layout_width="match_parent" android:layout_height="match_parent" android:rotation="0" android:scaleType="fitCenter" android:src="@drawable/ic_launcher" />
+    <ImageView android:id="@+id/open_eye_8" android:layout_width="match_parent" android:layout_height="match_parent" android:rotation="0" android:scaleType="fitCenter" android:src="@drawable/ic_launcher" />
+    <ImageView android:id="@+id/open_eye_9" android:layout_width="match_parent" android:layout_height="match_parent" android:rotation="0" android:scaleType="fitCenter" android:src="@drawable/ic_launcher" />
+    <ImageView android:id="@+id/open_eye_10" android:layout_width="match_parent" android:layout_height="match_parent" android:rotation="-3" android:scaleType="fitCenter" android:src="@drawable/ic_launcher" />
+    <ImageView android:id="@+id/open_eye_11" android:layout_width="match_parent" android:layout_height="match_parent" android:rotation="-7" android:scaleType="fitCenter" android:src="@drawable/ic_launcher" />
+    <ImageView android:id="@+id/wink_12" android:layout_width="match_parent" android:layout_height="match_parent" android:rotation="-9" android:scaleType="fitCenter" android:src="@drawable/ic_launcher" />
+    <ImageView android:id="@+id/open_eye_13" android:layout_width="match_parent" android:layout_height="match_parent" android:rotation="-6" android:scaleType="fitCenter" android:src="@drawable/ic_launcher" />
+    <ImageView android:id="@+id/open_eye_14" android:layout_width="match_parent" android:layout_height="match_parent" android:rotation="-2" android:scaleType="fitCenter" android:src="@drawable/ic_launcher" />
+    <ImageView android:id="@+id/open_eye_15" android:layout_width="match_parent" android:layout_height="match_parent" android:rotation="2" android:scaleType="fitCenter" android:src="@drawable/ic_launcher" />
+    <ImageView android:id="@+id/open_eye_16" android:layout_width="match_parent" android:layout_height="match_parent" android:rotation="4" android:scaleType="fitCenter" android:src="@drawable/ic_launcher" />
+    <ImageView android:id="@+id/open_eye_17" android:layout_width="match_parent" android:layout_height="match_parent" android:rotation="2" android:scaleType="fitCenter" android:src="@drawable/ic_launcher" />
+    <ImageView android:id="@+id/open_eye_18" android:layout_width="match_parent" android:layout_height="match_parent" android:rotation="0" android:scaleType="fitCenter" android:src="@drawable/ic_launcher" />
+    <ImageView android:id="@+id/open_eye_19" android:layout_width="match_parent" android:layout_height="match_parent" android:rotation="0" android:scaleType="fitCenter" android:src="@drawable/ic_launcher" />
+    <ImageView android:id="@+id/open_eye_20" android:layout_width="match_parent" android:layout_height="match_parent" android:rotation="0" android:scaleType="fitCenter" android:src="@drawable/ic_launcher" />
+    <ImageView android:id="@+id/open_eye_21" android:layout_width="match_parent" android:layout_height="match_parent" android:rotation="0" android:scaleType="fitCenter" android:src="@drawable/ic_launcher" />
+    <ImageView android:id="@+id/open_eye_22" android:layout_width="match_parent" android:layout_height="match_parent" android:rotation="0" android:scaleType="fitCenter" android:src="@drawable/ic_launcher" />
+    <ImageView android:id="@+id/open_eye_23" android:layout_width="match_parent" android:layout_height="match_parent" android:rotation="0" android:scaleType="fitCenter" android:src="@drawable/ic_launcher" />
+    <ImageView android:id="@+id/open_eye_24" android:layout_width="match_parent" android:layout_height="match_parent" android:rotation="0" android:scaleType="fitCenter" android:src="@drawable/ic_launcher" />
+    <ImageView android:id="@+id/open_eye_25" android:layout_width="match_parent" android:layout_height="match_parent" android:rotation="0" android:scaleType="fitCenter" android:src="@drawable/ic_launcher" />
+</ViewFlipper>

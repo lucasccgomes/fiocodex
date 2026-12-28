@@ -57,6 +57,9 @@ fun HomeScreen(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item {
+            androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                br.com.fiocodex.app.ui.components.AnimatedPersonalIcon(pendingAll.isNotEmpty())
+            }
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()

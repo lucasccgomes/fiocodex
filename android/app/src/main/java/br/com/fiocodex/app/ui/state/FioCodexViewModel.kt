@@ -335,6 +335,10 @@ class FioCodexViewModel(application: Application) : AndroidViewModel(application
                     comment = comment,
                     publicConsent = publicConsent
                 )
+                if (decision == "approve") {
+                    br.com.fiocodex.app.ui.components.PersonalIcon.approvedAt.value =
+                        android.os.SystemClock.elapsedRealtime()
+                }
                 val label = when (decision) {
                     "approve" -> "Versão ${item.versionLabel} aprovada."
                     "reject" -> "Versão ${item.versionLabel} recusada."

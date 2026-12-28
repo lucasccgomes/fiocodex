@@ -49,6 +49,7 @@ fun AlertsSettingsScreen(
         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
+        item { br.com.fiocodex.app.ui.components.PersonalIconSettings(uiState.appState.items.any { it.canDecide }) }
         if (uiState.isPaired && !uiState.isDemoMode) item {
             FioCard {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

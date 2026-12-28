@@ -55,3 +55,11 @@ O pareamento interrompido pelo desafio fica em memória. Após a renovação da 
 Abra o app pareado e permita notificações. O serviço usa uma conexão WebSocket com o servidor e uma notificação permanente. Para interromper, toque em Pausar. Para retomar, use Alertas & Tema. Na tela bloqueada o aviso omite o conteúdo do pedido e não há botão para aprovar. O servidor filtra categorias silenciadas ou arquivadas antes de enviar identificadores e versões.
 
 Remover a tarefa dos recentes mantém o serviço no Android compatível. Forçar parada, reiniciar o aparelho, perder a sessão do Cloudflare ou restrições de bateria podem interromper a entrega. Reabra o aplicativo e renove o login quando solicitado. O sistema pode atrasar alertas durante o repouso profundo. O serviço usa rede e bateria e não depende de Firebase.
+
+## Mascote pessoal
+
+Em **Alertas & Tema**, escolha uma foto e toque em **Adicionar ícone animado**. Confirme o widget de uma célula na tela inicial. O toque abre o FioCodex. O widget usa um ViewFlipper do Android. O launcher decide quando reproduzir a animação. O botão **Fixar atalho** cria uma alternativa estática com indicador de pendência. O ícone da gaveta de aplicativos continua sendo o padrão.
+
+A imagem é processada no dispositivo e o launcher recebe a versão visual necessária para mostrar o widget ou o atalho. Para preservar a privacidade, use uma foto que possa aparecer na tela inicial. Ao remover a foto, remova também os atalhos que o launcher eventualmente mantiver em cache.
+
+Para usar nove expressões, coloque uma grade PNG quadrada 3×3 (até 8 MiB) em Android/data/br.com.fiocodex.app/files/poses.png e reinicie o app. Use a ordem normal, piscada, curiosidade, alegria, atenção, sono, surpresa, lambida e aceno. A grade substitui a foto anterior. Uma nova foto simples ou a remoção do mascote apaga a grade.
