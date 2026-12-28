@@ -3,7 +3,7 @@ import argparse
 import datetime as dt
 import json
 import os
-import sqlite3
+import re
 import subprocess
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -43,20 +43,14 @@ def collect(start, stop):
     host = subprocess.check_output(["git", "config", "--local", "fiocodex.reportHost"], text=True).strip()
     if not host or host.startswith("-") or not all(x.isalnum() or x in ".-_" for x in host):
         raise ValueError("Invalid SSH alias")
+    remote = subprocess.check_output(["git", "config", "--local", "fiocodex.remoteDir"], text=True).strip()
+    if not re.fullmatch(r"[a-zA-Z0-9_-]+(?:/[a-zA-Z0-9_-]+)*", remote):
+        raise ValueError("Invalid project directory")
     result = subprocess.run(
         ["ssh", "-oBatchMode=yes", "-oConnectTimeout=10", host,
-         "cd ~/projetos/fiocodex && docker compose exec -T db psql -X -qAt -v ON_ERROR_STOP=1 -U fio -d fio"],
+         f"cd ~/{remote} && docker compose exec -T db psql -X -qAt -v ON_ERROR_STOP=1 -U fio -d fio"],
         text=True, input=sql, capture_output=True, check=True, timeout=45)
-    report = json.loads(result.stdout)
-    router = Path.home() / ".local/share/ia-agy/usage.sqlite3"
-    report["openrouter_local_all_projects"] = None
-    if router.is_file():
-        with sqlite3.connect(router.as_uri()+"?mode=ro", uri=True) as con:
-            days, calls, tokens = con.execute(
-                "select count(*),sum(calls),sum(tokens) from daily where day>=? and day<?",
-                (start.isoformat(),stop.isoformat())).fetchone()
-            report["openrouter_local_all_projects"] = dict(days=days,calls=calls,tokens=tokens)
-    return report
+    return json.loads(result.stdout)
 
 
 if __name__ == "__main__":
@@ -69,7 +63,11 @@ if __name__ == "__main__":
     result = collect(start, start+dt.timedelta(days=7))
     result["preview"] = args.preview
     os.umask(0o077)
-    folder = Path(__file__).resolve().parents[1] / "reports"
+    folder = Path(subprocess.check_output(
+        ["git", "config", "--local", "fiocodex.reportDir"], text=True
+    ).strip()).expanduser().resolve()
+    if folder.is_relative_to(Path(__file__).resolve().parents[1]):
+        raise ValueError("Reports must stay outside the repository")
     folder.mkdir(mode=0o700,exist_ok=True)
     target = folder / ("preview.json" if args.preview else f"{start}.json")
     temp = folder / f".{os.getpid()}.tmp"

@@ -25,3 +25,12 @@ compose.override.yaml
 *.sqlite3
 /releases/
 /reports/
+/private/
+/relatorios/
+*.sqlite
+*.db
+*.pfx
+*.jwk
+*.mobileprovision
+service-account*.json
+firebase-adminsdk*.json

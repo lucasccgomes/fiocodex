@@ -50,6 +50,17 @@ Desde a 0.2.0, os alertas de aprovação usam um serviço visível no Android. C
 
 ## Revisão semanal de uso
 
-Na raiz do projeto local, defina o alias SSH do host de operação uma única vez com `git config --local fiocodex.reportHost NOME_DO_HOST`. O host deve ter o Compose em `~/projetos/fiocodex` e autenticação SSH não interativa. Execute `python3 infrastructure/weekly.py` para a última semana completa ou acrescente `--preview` para a semana em andamento.
+Use Python 3.9 ou superior e configure o acesso SSH e o destino privado na cópia local. Substitua os exemplos abaixo pelos valores da instalação. O caminho remoto é relativo à pasta do usuário SSH.
 
-O relatório local em `reports/` usa a semana de segunda a domingo em America/Sao_Paulo, agrega eventos por tipo, mede a mediana de minutos até a decisão e contabiliza chamadas e tokens registrados por modelo. O número de pendências é um retrato do momento da coleta. Os contadores opcionais do OpenRouter no computador abrangem todos os projetos e ficam separados. Ausência de dados não equivale a consumo zero. O relatório não inclui texto de pedidos, mensagens ou identificadores de aparelhos. Não envie os arquivos de relatório ao Git.
+```sh
+git config --local fiocodex.reportHost ALIAS_SSH
+git config --local fiocodex.remoteDir apps/fiocodex
+git config --local fiocodex.reportDir "$HOME/.local/share/fiocodex/reports"
+python3 infrastructure/weekly.py
+```
+
+O coletor exige uma pasta fora do repositório. Consulta apenas dados agregados do FioCodex, da segunda ao domingo anterior em America/Sao_Paulo. Acrescente `--preview` para a semana em andamento. Pendências refletem o momento da consulta. Ausência de medição não equivale a consumo zero.
+
+## Privacidade das contribuições
+
+Use dados fictícios em exemplos, capturas e testes. Revise os arquivos, o histórico a enviar e os anexos antes de publicar. Mantenha relatórios, conversas, credenciais, identificadores de dispositivos e configurações de instalações privadas fora do Git, das issues, dos logs públicos e das releases.
