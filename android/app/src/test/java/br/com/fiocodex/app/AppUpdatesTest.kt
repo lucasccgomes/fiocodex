@@ -6,6 +6,17 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AppUpdatesTest {
+    @Test fun pairedRequestsCannotLeaveTheServer() {
+        val client = okhttp3.OkHttpClient()
+        fun source(origin: String) = br.com.fiocodex.app.update.HybridSource(origin, "test", client)
+        for (url in listOf("http://test.invalid", "https://user@test.invalid", "https://test.invalid:8443", "https://test.invalid/a")) {
+            assertThrows(IllegalArgumentException::class.java) { source(url) }
+        }
+        val api = source("https://test.invalid")
+        for (path in listOf("//other.invalid", "/v1/state", "/v1/updates/../x.apk", "/v1/updates/latest?x")) {
+            assertThrows(IllegalArgumentException::class.java) { api.open(path) }
+        }
+    }
     @Test fun releaseUsesStaticFile() {
         val url = AppUpdates.RELEASES_LATEST_URL.toHttpUrl()
         assertEquals("github.com", url.host)

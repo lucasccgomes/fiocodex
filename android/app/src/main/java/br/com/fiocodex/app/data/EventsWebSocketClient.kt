@@ -16,6 +16,7 @@ class EventsWebSocketClient(
         token: String,
         onConnected: () -> Unit,
         onEventReceived: () -> Unit,
+        onUpdate: () -> Unit = {},
         onDisconnected: () -> Unit
     ) {
         disconnect()
@@ -33,7 +34,9 @@ class EventsWebSocketClient(
                 }
 
                 override fun onMessage(webSocket: WebSocket, text: String) {
-                    onEventReceived()
+                    if (runCatching { org.json.JSONObject(text).optString("type") }.getOrNull() == "update") {
+                        onUpdate()
+                    } else onEventReceived()
                 }
 
                 override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {

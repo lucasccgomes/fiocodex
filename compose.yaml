@@ -15,7 +15,17 @@ services:
       interval: 3s
       timeout: 3s
       retries: 15
+  mirror:
+    networks: [ingress]
+    build: ./backend
+    command: ["python", "-B", "mirror.py"]
+    volumes: ["updates:/releases"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
   api:
+    volumes: ["updates:/releases:ro"]
     build: ./backend
     environment:
       PGHOST: db
@@ -38,3 +48,4 @@ networks:
   ingress: {}
 volumes:
   data: {}
+  updates: {}

@@ -67,6 +67,8 @@ class TestAPI(unittest.TestCase):
         }
 
     def test_security(self):
+        for path in ("/v1/updates/latest", "/v1/updates/v1.2.3.apk"):
+            self.assertEqual(self.http.get(path).status_code, 401)
         self.assertEqual(self.http.get("/v1/state").status_code, 401)
         state = self.http.get("/v1/state", headers=self.headers).json()
         self.assertNotIn("hash", state["devices"][0])

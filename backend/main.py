@@ -19,7 +19,8 @@ from fastapi import (
     WebSocket,
     WebSocketDisconnect,
 )
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, FileResponse
+from mirror import ROOT as RELEASES, TAG
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
@@ -192,6 +193,29 @@ def session(authorization: str = Header("")):
 
 
 Session = Annotated[tuple, Depends(session)]
+
+
+def release_info():
+    try:
+        return json.loads((RELEASES / "latest.json").read_text())
+    except FileNotFoundError:
+        return {}
+
+
+@app.get("/v1/updates/latest")
+def latest_release(s: Session):
+    info = release_info()
+    if not info:
+        raise HTTPException(404)
+    return info
+
+
+@app.get("/v1/updates/{tag}.apk")
+def release_file(tag: str, s: Session):
+    if not TAG.fullmatch(tag) or not (RELEASES / f"{tag}.apk").is_file():
+        raise HTTPException(404)
+    print("Serving paired APK", tag, flush=True)
+    return FileResponse(RELEASES / f"{tag}.apk", media_type="application/vnd.android.package-archive")
 
 
 @app.post("/v1/pair")
@@ -523,6 +547,7 @@ async def changes(ws: WebSocket):
     header = ws.headers.get("authorization", "")
     try:
         previous = await asyncio.to_thread(current_event, header)
+        tag = release_info().get("tag_name")
         await ws.accept()
         while True:
             try:
@@ -534,6 +559,10 @@ async def changes(ws: WebSocket):
                 return
             except TimeoutError:
                 current = await asyncio.to_thread(current_event, header)
+                latest = release_info().get("tag_name")
+                if latest and latest != tag:
+                    await ws.send_json({"type": "update", "version": latest})
+                    tag = latest
                 if current != previous:
                     await ws.send_json({"type": "refresh"})
                     previous = current

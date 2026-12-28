@@ -127,6 +127,7 @@ class FioCodexViewModel(application: Application) : AndroidViewModel(application
             onConnected = {
                 _uiState.update { it.copy(wsConnected = true, isOffline = false) }
             },
+            onUpdate = { br.com.fiocodex.app.update.AppUpdates.schedule(getApplication()) },
             onEventReceived = {
                 refreshState(silent = true)
             },

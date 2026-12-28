@@ -1,6 +1,8 @@
 package br.com.fiocodex.app.update
 
 import br.com.fiocodex.app.BuildConfig
+import br.com.fiocodex.app.data.SecureSessionStore
+import br.com.fiocodex.app.data.AccessCookieJar
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -520,7 +522,12 @@ class AppUpdateWorker(
 
         val client = AppUpdates.createHttpClient()
         try {
-            val releaseJson = fetchLatestReleaseJson(client) ?: return@withContext Result.retry()
+            val paired = SecureSessionStore(context).loadSession()
+            val source = paired?.let {
+                HybridSource(it.serverUrl.trimEnd('/'), it.token,
+                    client.newBuilder().cookieJar(AccessCookieJar()).build())
+            }
+            val releaseJson = fetchLatestReleaseJson(client, source) ?: return@withContext Result.retry()
             val tagName = releaseJson.optString("tag_name", "").trim()
             if (!AppUpdates.newer(tagName, BuildConfig.VERSION_NAME) || releaseJson.optBoolean("prerelease") || releaseJson.optBoolean("draft")) {
                 return@withContext Result.success()
@@ -542,7 +549,7 @@ class AppUpdateWorker(
 
             if (!targetFile.exists() || AppUpdates.validateDownloadedApk(context, targetFile) == null) {
                 if (targetFile.exists()) targetFile.delete()
-                val downloaded = downloadApk(client, downloadUrl, tempFile)
+                val downloaded = downloadApk(client, downloadUrl, tempFile, source, tagName)
                 if (!downloaded || tempFile.length() != declaredSize) {
                     tempFile.delete()
                     return@withContext Result.retry()
@@ -583,12 +590,12 @@ class AppUpdateWorker(
         }
     }
 
-    private fun fetchLatestReleaseJson(client: OkHttpClient): JSONObject? {
-        AppUpdates.executeWithRestrictedRedirects(
+    private fun fetchLatestReleaseJson(client: OkHttpClient, paired: HybridSource?): JSONObject? {
+        (paired?.open("/v1/updates/latest") ?: AppUpdates.executeWithRestrictedRedirects(
             client = client,
             initialUrl = AppUpdates.RELEASES_LATEST_URL,
             acceptHeader = "application/octet-stream"
-        ).use { response ->
+        )).use { response ->
             if (response.code == 404) return JSONObject()
             if (!response.isSuccessful) return null
             val source = response.body?.source() ?: return null
@@ -599,12 +606,12 @@ class AppUpdateWorker(
         }
     }
 
-    private fun downloadApk(client: OkHttpClient, url: String, destFile: File): Boolean {
-        AppUpdates.executeWithRestrictedRedirects(
+    private fun downloadApk(client: OkHttpClient, url: String, destFile: File, paired: HybridSource?, tag: String): Boolean {
+        (paired?.open("/v1/updates/$tag.apk") ?: AppUpdates.executeWithRestrictedRedirects(
             client = client,
             initialUrl = url,
             acceptHeader = "application/octet-stream"
-        ).use { response ->
+        )).use { response ->
             if (!response.isSuccessful) return false
             val contentLength = response.body?.contentLength() ?: -1L
             if (contentLength > AppUpdates.MAX_APK_BYTES) return false
