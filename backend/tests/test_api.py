@@ -155,3 +155,12 @@ class TestAPI(unittest.TestCase):
         with self.http.websocket_connect("/v1/events", headers=self.headers) as ws:
             self.assertEqual(self.post("/v1/pause", {"paused": True}).status_code, 200)
             self.assertEqual(ws.receive_json(), {"type": "refresh"})
+
+    def test_measured_totals(self):
+        with db() as c:
+            c.execute("delete from router_totals")
+            c.execute("insert into router_totals values(current_date,3,75)")
+        items = self.http.get("/v1/state", headers=self.headers).json()["models"]
+        router = next(m for m in items if m["name"] == "OpenRouter")
+        self.assertEqual((router["calls_today"], router["tokens_month"]), (3, 75))
+        self.assertIsNone(router["quota_percent"])

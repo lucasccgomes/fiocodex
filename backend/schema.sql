@@ -12,3 +12,4 @@ create table if not exists jobs(id uuid primary key default gen_random_uuid(),it
 create table if not exists events(seq bigint generated always as identity primary key,id uuid unique default gen_random_uuid(),item_id uuid references items,kind text not null,version int,created_at timestamptz not null default now());
 create table if not exists usage(model text not null,project text not null,tokens bigint check(tokens>=0),created_at timestamptz not null default now());
 create table if not exists providers(model text primary key, status text not null, quota_percent real check(quota_percent between 0 and 100),reset_at timestamptz, updated_at timestamptz not null default now());
+create table if not exists router_totals(day date primary key, calls bigint not null check(calls>=0), tokens bigint not null check(tokens>=0));

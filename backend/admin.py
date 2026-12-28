@@ -18,9 +18,18 @@ def main():
     commands.add_parser("propose").add_argument("item_id", type=UUID)
     commands.add_parser("usage").add_argument("model", choices=MODELS)
     commands.add_parser("revoke").add_argument("device", type=UUID)
+    commands.add_parser("router-totals")
     args = parser.parse_args()
     with db() as c:
-        if args.action == "pair":
+        if args.action == "router-totals":
+            for day, calls, tokens in json.load(sys.stdin):
+                c.execute(
+                    """insert into router_totals values (%s,%s,%s)
+                on conflict(day) do update set calls=excluded.calls,tokens=excluded.tokens""",
+                    (day, calls, tokens),
+                )
+            log(c, "usage")
+        elif args.action == "pair":
             parsed = urlsplit(args.url)
             if (
                 not sys.stdout.isatty()

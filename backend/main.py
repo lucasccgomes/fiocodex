@@ -427,9 +427,15 @@ def usage(c):
         case when count(*) filter(where created_at>=current_date and tokens is null)=0
           then sum(tokens) filter(where created_at>=current_date) end daily_tokens
         from usage where created_at>=date_trunc('month',now()) group by model,project""").fetchall()
+    external = c.execute("""select sum(calls) calls, sum(tokens) tokens,
+        sum(calls) filter(where day=current_date) daily,
+        sum(tokens) filter(where day=current_date) daily_tokens
+        from router_totals where day between date_trunc('month',current_date)::date and current_date""").fetchone()
     result = []
     for m in MODELS:
         rows = [r for r in totals if r["model"] == m]
+        if m == "OpenRouter" and external["calls"] is not None:
+            rows = [dict(external, project="Total do Antigravity")]
         p = providers.get(m, {})
 
         def total(k, rows=rows):

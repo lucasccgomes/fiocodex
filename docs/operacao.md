@@ -41,3 +41,17 @@ A fila inicia pausada. Registrar uma decisão não executa Git, deploy ou public
 ## Backup privado
 
 Use pg_dump em local protegido e armazene a cópia com criptografia. Nunca envie backups ao GitHub. Teste a restauração em banco isolado e invalide sessões e códigos restaurados antes de qualquer uso. Para parar preservando os dados, execute docker compose stop.
+
+## Medição dos provedores
+
+O script infrastructure/codex_quota.py recebe o comando do Codex como argumentos, inicia app-server em stdio e consulta account/rateLimits/read. Apenas o estado, o percentual utilizado da janela primária e a data de renovação são enviados ao serviço local. Um timer de usuário pode executar a consulta a cada cinco minutos.
+
+```sh
+python3 infrastructure/codex_quota.py codex | docker compose exec -T api python admin.py usage Codex
+```
+
+Para quem usa o registro agregado do Antigravity, a consulta abaixo importa apenas data, chamadas e tokens do mês. A importação substitui o total por data e pode ser repetida. O OpenRouter aparece como total agregado da origem, sem rateio artificial entre modelos. O horário da fonte é local e o banco usa UTC, portanto as viradas de dia podem diferir.
+
+```sh
+python3 infrastructure/router_totals.py /caminho/usage.sqlite3 | docker compose exec -T api python admin.py router-totals
+```
