@@ -68,7 +68,7 @@ object AppUpdates {
         "release-assets.githubusercontent.com"
     )
 
-    fun schedule(context: Context) {
+    fun schedule(context: Context, fromServer: Boolean = false) {
         val appContext = context.applicationContext
         ensureNotificationChannel(appContext)
 
@@ -95,7 +95,7 @@ object AppUpdates {
             .build()
 
         workManager.enqueueUniqueWork(
-            IMMEDIATE_WORK_NAME,
+            if (fromServer) "fiocodex_server_release" else IMMEDIATE_WORK_NAME,
             ExistingWorkPolicy.KEEP,
             immediateRequest
         )

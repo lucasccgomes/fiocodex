@@ -29,3 +29,11 @@ O agendador pode concluir o envio do pacote enquanto o Android ainda faz a verif
 Desde a 0.1.6 o app lê [fiocodex-update.json](https://github.com/lucasccgomes/fiocodex/releases/latest/download/fiocodex-update.json), um anexo estático da última release. Essa consulta não usa a cota da API REST nem requer credenciais. O script publica o arquivo e o APK juntos. O manifesto tem até 4 KiB e contém a tag, o tamanho em bytes e o SHA-256 do APK.
 
 O endereço do APK é montado pelo app a partir do repositório fixo e da versão. O app confere o tamanho e o SHA-256 para detectar arquivos corrompidos e verifica separadamente o pacote, a versão e o certificado de assinatura em relação ao app instalado. A partir da 0.1.7, falhas de rede têm espera progressiva nas novas tarefas, começando com cinco minutos. A instalação continua sujeita à verificação do Android.
+
+## Canal híbrido a partir da 0.1.8
+
+GitHub Releases continua sendo a origem das versões estáveis. No Compose, o serviço mirror consulta o manifesto a cada dois minutos. Valida a versão, o tamanho e o SHA-256 e troca o manifesto local só depois de concluir o download. Mantém os dois APKs mais recentes no volume updates. A API lê esse volume em modo somente leitura. Não é preciso token do GitHub.
+
+O app pareado usa apenas o servidor configurado e o Cloudflare Access. As rotas GET `/v1/updates/latest` e GET `/v1/updates/vX.Y.Z.apk` exigem a sessão do dispositivo. O servidor envia um evento WebSocket do tipo update quando uma nova versão fica disponível. Sem conexão ativa, o Android verifica ao abrir e pelo agendamento periódico. Renove o login se a sessão do Access expirar. Uma instalação sem pareamento ainda pode consultar o GitHub diretamente.
+
+Para pausar a entrada de novas versões no servidor, execute `docker compose exec mirror touch /releases/paused`. Para retomar, execute `docker compose exec mirror unlink /releases/paused`. A versão já distribuída continua disponível durante a pausa. Para consultar a versão servida, use `docker compose exec api cat /releases/latest.json`. Os logs de mirror mostram a versão publicada. Uma entrega do APK pela API não confirma a instalação. Confira a versão e o instalador no Android.

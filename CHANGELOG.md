@@ -1,5 +1,13 @@
 # Histórico
 
+## 0.1.9 piloto
+
+- Avisos do servidor podem iniciar a verificação mesmo quando uma tentativa de rede anterior está em espera.
+
+## 0.1.8 manutenção local
+
+- O servidor passa a distribuir versões estáveis para celulares pareados e a avisar o app pelo WebSocket. O cliente mantém a validação da assinatura e não encaminha credenciais em redirecionamentos.
+
 ## 0.1.7 piloto
 
 - O app consulta um arquivo estático na release e espaça as novas tentativas quando a rede falha.

@@ -32,6 +32,8 @@ PGDATABASE=fio_test python -m unittest discover -v
 
 ## Android
 
+A partir da 0.1.8, celulares pareados recebem atualizações pelo servidor. O servidor sincroniza as versões estáveis do GitHub e avisa o app quando há uma nova versão.
+
 Consulte as [atualizações do piloto](docs/atualizacoes.md). O canal estável distribui APKs assinados nas [releases](https://github.com/lucasccgomes/fiocodex/releases/latest).
 
 O [cliente Android](android/README.md) usa Kotlin e Jetpack Compose. Para experimentar o fluxo sem servidor, selecione **Abrir modo demonstrativo** na tela de pareamento. Os dados dessa sessão são simulados. O tema segue o sistema ou pode ser fixado em claro ou escuro.
