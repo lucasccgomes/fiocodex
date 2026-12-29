@@ -24,6 +24,8 @@ def project(t, d, now, offline, paused):
         state, why = (
             "expired" if now >= end else "waiting"
         ), "Linux indisponível. Nenhuma prévia disponível."
+    elif d and d.get("recovered"):
+        state, why, approval = "completed", "Publicada após nova aprovação em outro horário.", "approved"
     elif d and d["result"]:
         state = "completed"
     elif d and d["reserved_at"]:
@@ -33,7 +35,7 @@ def project(t, d, now, offline, paused):
     elif t.get("failed") and t.get("missed"):
         state, why = "failed", "Linux indisponível no fim do prazo."
     elif t.get("failed"):
-        state, why = "failed", "A rotina informou uma falha. Confira o chat de origem."
+        state, why = "failed", t.get("failure") or "A rotina informou uma falha. Confira o chat de origem."
     elif t.get("done") and not t.get("publication"):
         state = "completed"
     elif due and t.get("publication") and not d:
@@ -99,7 +101,9 @@ def agenda(c, paused):
         int(d["at"]): d
         for d in c.execute(
             """
-        select extract(epoch from d.starts)::bigint as at, d.item_id, d.result, d.reserved_at, i.title, i.status
+        select extract(epoch from d.starts)::bigint as at, d.item_id, d.result, d.reserved_at, i.title, i.status,
+            exists(select 1 from delivery_retries r join deliveries x on x.item_id=r.replacement
+                   where r.original=d.item_id and x.result is not null) as recovered
         from deliveries d join items i on i.id=d.item_id
         where d.kind='daily' and d.starts>=to_timestamp(%s) and d.starts<to_timestamp(%s)
     """,
@@ -122,6 +126,15 @@ def agenda(c, paused):
                 paused,
             )
         )
+    for retry in c.execute("""
+        select extract(epoch from d.starts)::bigint as at, extract(epoch from d.expires)::bigint as deadline,
+               d.item_id, d.result, d.reserved_at, i.title, i.status
+        from delivery_retries r join deliveries d on d.item_id=r.replacement
+        join items i on i.id=d.item_id where d.starts>=to_timestamp(%s) and d.starts<to_timestamp(%s)
+        and d.result is null and i.status not in ('expired','cancelled','rejected')
+    """, (start, stop)):
+        rows.append(project(dict(at=retry["at"], expires=retry["deadline"], publication=True),
+                            retry, now, offline, paused))
     return dict(
         tasks=sorted(rows, key=lambda r: r["at"]),
         scheduleOnline=bool(snapshot),

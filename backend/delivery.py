@@ -88,6 +88,10 @@ def send(c, ref, data, row):
     now = dt.datetime.now(dt.UTC)
     start = now
     end = now + dt.timedelta(hours=24 if kind in ("project", "test") else 24 * 31)
+    retry = None
+    if kind == "publication" and ref[24:].startswith("retry-"):
+        from retry_window import window
+        retry, start, end = window(c, ref, data, now)
     if kind == "daily":
         day, hour = ref.removeprefix("LI-").rsplit("-", 1)
         if hour not in ("09", "13", "19") or not ref.startswith("LI-"):
@@ -124,6 +128,11 @@ def send(c, ref, data, row):
     if len(images) > 10 or (images and action not in ("publish", "review")):
         raise ValueError("Anexos inválidos")
     refs = [store_image(c, base64.b64decode(x, validate=True)) for x in images]
+    if retry:
+        if retry["content"]["media"] != refs:
+            raise ValueError("Anexos divergentes")
+        c.execute("insert into delivery_retries(original,replacement) values(%s,%s)",
+                  (retry["item_id"], i))
     if action == "publish" and len(data["body"]) > 3000:
         raise ValueError("Texto longo")
     if kind == "daily":

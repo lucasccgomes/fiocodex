@@ -41,3 +41,22 @@ create table if not exists continuations (
  primary key(item_id,version),
  foreign key(item_id,version) references decisions(item_id,version)
 );
+
+-- Internal diagnostics are distinct from approvals and delivery reservations.
+create table if not exists failure_reviews (
+ id uuid primary key default gen_random_uuid(),
+ notice uuid not null references deliveries(item_id),
+ message_id uuid unique not null references messages(id),
+ fingerprint text not null,
+ intent text not null check(intent in ('diagnose','gemini','retry','retry_gemini')),
+ created_at timestamptz not null default now(),
+ claimed_at timestamptz,
+ closed_at timestamptz,
+ cancelled boolean not null default false,
+ unique(notice,fingerprint)
+);
+create table if not exists delivery_retries (
+ original uuid not null references deliveries(item_id),
+ replacement uuid primary key references deliveries(item_id),
+ check(original<>replacement)
+);

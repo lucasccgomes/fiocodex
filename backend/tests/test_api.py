@@ -540,3 +540,75 @@ class TestAPI(unittest.TestCase):
         with db() as c:
             self.assertIsNone(claim(c))
             c.execute("update config set paused=true")
+
+    def test_failure_comment_is_not_a_public_action(self):
+        from failure_reviews import operate
+        ref = "INFO-" + uuid4().hex
+        with db() as c:
+            c.execute("update config set paused=false")
+            c.execute("update items set category='Automações',subcategory='Falhas' where id=%s", (self.id,))
+            c.execute("insert into deliveries(ref,item_id,kind,starts,expires) values(%s,%s,'notice',now(),now()+interval '1 day')", (ref,self.id))
+        url = f"/v1/items/{self.id}/messages"
+        for body in ["Gemini e nova tentativa", "gemini e nova tentativa"]:
+            self.assertEqual(self.post(url, {"body":body}).status_code, 200)
+        self.assertEqual(self.post(self.url, dict(self.data, comment=body)).status_code, 200)
+        with db() as c:
+            rows = [r for r in operate(c, {"op":"list"}) if r["ref"] == ref]
+            self.assertEqual(len(rows), 1)
+            row = dict(rows[0], id=str(rows[0]["id"]))
+            self.assertEqual(row["intent"],"retry_gemini")
+            self.assertFalse(operate(c, dict(row,op="claim",ref="other")))
+            c.execute("update config set paused=true")
+            self.assertFalse(operate(c, dict(row,op="claim")))
+            c.execute("update config set paused=false")
+            self.assertTrue(operate(c, dict(row,op="claim"))["claimed"])
+            self.assertFalse(operate(c, dict(row,op="claim")))
+            self.assertIn("comment",operate(c, dict(row,op="read")))
+            self.assertTrue(operate(c, dict(row,op="finish",result="Analisado")))
+            self.assertFalse(operate(c, dict(row,op="finish",result="Repetição")))
+            self.assertIsNone(c.execute("select reserved_at from deliveries where ref=%s",(ref,)).fetchone()["reserved_at"])
+            self.assertFalse(c.execute("select 1 from continuations where item_id=%s",(self.id,)).fetchone())
+
+    def test_cancel_diagnostic_and_ignore_other_comments(self):
+        url = f"/v1/items/{self.id}/messages"
+        self.post(url, {"body":"teste"})
+        with db() as c:
+            self.assertIsNone(c.execute("select 1 from failure_reviews where notice=%s",(self.id,)).fetchone())
+            c.execute("update items set category='Automações',subcategory='Falhas' where id=%s", (self.id,))
+            c.execute("insert into deliveries(ref,item_id,kind,starts,expires) values(%s,%s,'notice',now(),now()+interval '1 day')", ("INFO-"+uuid4().hex,self.id))
+        self.post(url, {"body":"Não tente novamente"})
+        self.post(url, {"body":"cancelar"})
+        with db() as c:
+            r=c.execute("select intent,cancelled from failure_reviews where notice=%s",(self.id,)).fetchone()
+            self.assertEqual(r,dict(intent="diagnose",cancelled=True))
+
+    def test_expired_daily_requires_distinct_fresh_consent(self):
+        import datetime as dt
+        from delivery import run, setup
+        from retry_window import ZONE
+        self.assertEqual(self.post(self.url,self.data).status_code,200)
+        start=(dt.datetime.now(ZONE)+dt.timedelta(hours=1)).replace(second=0,microsecond=0)
+        end=start+dt.timedelta(minutes=30)
+        ref="FC-"+uuid4().hex[:20]+f"-retry-20250515-09-{start:%Y%m%d-%H%M}"
+        send=dict(op="send",ref=ref,kind="publication",project="LinkedIn",title="Reagendamento",
+                  body="Texto 2",target=f"LinkedIn · Perfil pessoal público · {start:%d/%m/%Y %H:%M} até {end:%d/%m/%Y %H:%M} BRT")
+        with db() as c:
+            setup(c)
+            c.execute("update config set paused=false")
+            c.execute("insert into deliveries(ref,item_id,kind,starts,expires) values('LI-2025-05-15-09',%s,'daily',now()-interval '2 hours',now()-interval '1 hour')",(self.id,))
+            for change in [dict(body="Outro"),dict(target="Outro")]:
+                with self.assertRaises(ValueError):
+                    run(c,dict(send,**change))
+            c.execute("update deliveries set reserved_at=now() where item_id=%s",(self.id,))
+            with self.assertRaises(ValueError):
+                run(c,send)
+            c.execute("update deliveries set reserved_at=null where item_id=%s",(self.id,))
+            r=run(c,send)
+            self.assertEqual(r["status"],"pending")
+            self.assertEqual(r["expires"],end)
+            self.assertNotEqual(r["digest"],self.data["digest"])
+            with self.assertRaises(ValueError):
+                run(c,dict(op="reserve",ref=ref,digest=r["digest"]))
+            with self.assertRaises(ValueError):
+                run(c,dict(send,ref="FC-"+uuid4().hex[:20]+ref[23:]))
+            c.rollback()

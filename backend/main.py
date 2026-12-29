@@ -395,10 +395,12 @@ def message(id: UUID, data: Message, s: Session):
     it = c.execute("select * from items where id=%s for update", (id,)).fetchone()
     if not it:
         raise HTTPException(404)
-    c.execute(
-        "insert into messages(item_id,body,author) values(%s,%s,'Você')",
+    from failure_reviews import enqueue
+    msg = c.execute(
+        "insert into messages(item_id,body,author) values(%s,%s,'Você') returning id",
         (id, data.body),
-    )
+    ).fetchone()
+    enqueue(c, id, msg["id"], data.body)
     if it["category"] == "Conversas" and it["model"] == "Codex":
         if it["status"] not in ("done", "uncertain"):
             raise HTTPException(409, "Aguarde a resposta anterior")
@@ -510,11 +512,15 @@ def decide(id: UUID, data: Decision, s: Session):
         (data.request_id, id, data.version, device, Jsonb(payload)),
     )
     c.execute("update items set status=%s,updated_at=now() where id=%s", (status, id))
+    from failure_reviews import enqueue
+    msg = None
     if data.comment:
-        c.execute(
-            "insert into messages(item_id,body,author) values(%s,%s,'Você')",
+        msg = c.execute(
+            "insert into messages(item_id,body,author) values(%s,%s,'Você') returning id",
             (id, data.comment),
-        )
+        ).fetchone()["id"]
+    if msg or data.decision == "reject":
+        enqueue(c, id, msg, data.comment, reject=data.decision == "reject")
     if (
         data.decision != "reject"
         and not c.execute("select 1 from deliveries where item_id=%s", (id,)).fetchone()

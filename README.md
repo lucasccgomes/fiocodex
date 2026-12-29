@@ -68,3 +68,13 @@ O coletor exige uma pasta fora do repositório. Consulta apenas dados agregados 
 ## Privacidade das contribuições
 
 Use dados fictícios em exemplos, capturas e testes. Revise os arquivos, o histórico a enviar e os anexos antes de publicar. Mantenha relatórios, conversas, credenciais, identificadores de dispositivos e configurações de instalações privadas fora do Git, das issues, dos logs públicos e das releases.
+
+### Falhas de automação e reagendamento
+
+Em **Automações → Falhas**, aprovar o aviso confirma a leitura. Um comentário cria uma análise interna do Codex. Comentários idênticos no mesmo aviso são deduplicados. Escrever “nova tentativa” ou “reagendar” pede a revisão da ocorrência. Mencionar Gemini sinaliza o pedido de colaboração, sujeito à disponibilidade e à autorização direta no chat. Nenhuma dessas mensagens autoriza uma ação pública.
+
+O monitor privado consulta a fila de análises, confere a origem e tenta iniciar o atendimento quando a sessão local está disponível. O diagnóstico volta ao aviso. “Cancelar” interrompe pedidos pendentes desse aviso. Se o servidor estiver pausado, não há retirada da fila. As análises não executam diretamente publicações, comandos de comentários nem chamadas a outras IAs.
+
+Uma publicação diária aprovada que perdeu o horário pode receber um novo pedido de consentimento. O servidor confere o texto, os anexos, a situação anterior e a janela de trinta minutos. Um envio reservado, concluído ou de resultado incerto impede essa recuperação. A agenda identifica a publicação recuperada após confirmação. Não há repetição automática de uma publicação.
+
+O operador privado usa `failure_reviews.py` por entrada padrão autenticada no host. As operações são `list`, `claim`, `read` e `finish`. O histórico do chat, as configurações do monitor e as credenciais ficam fora do repositório.

@@ -49,6 +49,8 @@ class AgendaTest(unittest.TestCase):
 
         class DB:
             def execute(self, *args):
+                if "from delivery_retries r join deliveries d" in args[0]:
+                    return []
                 return [
                     dict(
                         at=now + 3600,
@@ -79,3 +81,11 @@ class AgendaTest(unittest.TestCase):
             self.assertEqual([r["approval"] for r in rows], ["approved", "required"])
             self.assertEqual([r["state"] for r in rows], ["scheduled", "scheduled"])
             self.assertEqual(rows[0]["itemId"], "one")
+
+    def test_recovery_and_technical_reason(self):
+        task = dict(at=100, expires=200, publication=True, failed=True, failure="Editor indisponível")
+        delivery = dict(item_id="a", result=None, reserved_at=None, title="Test", status="expired")
+        self.assertEqual(project(task, delivery, 300, False, False)["reason"], task["failure"])
+        delivery["recovered"] = True
+        row = project(task, delivery, 300, False, False)
+        self.assertEqual((row["state"], row["approval"]), ("completed", "approved"))
