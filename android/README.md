@@ -83,3 +83,9 @@ No servidor do piloto, somente o Codex processa rascunhos automaticamente. A fil
 A entrega em [design/auditoria-visual.js](../design/auditoria-visual.js) cria uma página separada com cinco quadros por tema. O script é uma referência editável e não confirma a sincronização na nuvem. Verifique o contraste de barras, a troca de tema, a restauração de rotas e a mascote com animações reduzidas. A revisão de navegação no piloto cobre 19 rotas e as duas etapas de Git.
 
 A validação da atualização deve distinguir detecção da versão, download, envio ao instalador e instalação confirmada pelo número de versão. Uma instalação por USB não comprova atualização automática. O Android pode exigir a verificação do desenvolvedor mesmo com assinatura válida.
+
+### Atualização em segundo plano (0.2.12)
+
+O serviço de alertas consulta a versão ao conectar ou reconectar e trata o evento `update` separado das aprovações. O evento só aciona a consulta para uma versão mais nova. A origem continua sendo o servidor pareado. O APK precisa corresponder ao código da versão anunciado quando disponível, além das verificações de assinatura e integridade.
+
+O WorkManager mantém uma verificação de reserva com intervalo de uma hora, sujeita às restrições do Android. Após a substituição do pacote, o app agenda a verificação novamente e tenta restaurar os alertas se o usuário os deixou ativos. O Android pode exigir confirmação ou recusar a instalação. Não desative o Play Protect. A versão instalada e o instalador devem ser conferidos no aparelho.

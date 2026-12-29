@@ -76,16 +76,16 @@ object AppUpdates {
             .setRequiredNetworkType(NetworkType.CONNECTED)
             .build()
 
-        val periodicRequest = PeriodicWorkRequestBuilder<AppUpdateWorker>(6, TimeUnit.HOURS)
+        val periodicRequest = PeriodicWorkRequestBuilder<AppUpdateWorker>(1, TimeUnit.HOURS)
             .setBackoffCriteria(androidx.work.BackoffPolicy.EXPONENTIAL, 5, TimeUnit.MINUTES)
-            .setInitialDelay(6, TimeUnit.HOURS)
+            .setInitialDelay(1, TimeUnit.HOURS)
             .setConstraints(constraints)
             .build()
 
         val workManager = WorkManager.getInstance(appContext)
         workManager.enqueueUniquePeriodicWork(
             PERIODIC_WORK_NAME,
-            ExistingPeriodicWorkPolicy.KEEP,
+            ExistingPeriodicWorkPolicy.UPDATE,
             periodicRequest
         )
 
@@ -114,6 +114,9 @@ object AppUpdates {
         for (i in 0..2) if (next[i] != current[i]) return next[i] > current[i]
         return false
     }
+
+    internal fun matchesVersionCode(published: Long, apk: Long): Boolean =
+        published == -1L || (published > 0 && published == apk)
 
     internal fun expectedAssetName(tag: String): String = "FioCodex-${tag.trim()}.apk"
 
@@ -493,7 +496,7 @@ class AppUpdateWorker(
     }
 
     override suspend fun doWork(): Result {
-        if (!running.compareAndSet(false, true)) return Result.success()
+        if (!running.compareAndSet(false, true)) return Result.retry()
         return try { checkUpdate() } finally { running.set(false) }
     }
 
@@ -546,6 +549,8 @@ class AppUpdateWorker(
             val declaredSize = releaseJson.optLong("size", -1L)
             val digest = releaseJson.optString("sha256", "")
             if (!AppUpdates.validMetadata(declaredSize, digest)) return@withContext Result.failure()
+            val publishedCode = releaseJson.optLong("version_code", -1L)
+            if (AppUpdates.isVersionDeclinedOrBlocked(context, publishedCode)) return@withContext Result.success()
             val downloadUrl = "https://github.com/lucasccgomes/fiocodex/releases/download/$tagName/$expectedAsset"
 
             val updatesDir = File(context.cacheDir, "updates").apply { mkdirs() }
@@ -574,7 +579,7 @@ class AppUpdateWorker(
                 return@withContext Result.failure()
             }
             val validatedVersion = AppUpdates.validateDownloadedApk(context, targetFile)
-            if (validatedVersion == null) {
+            if (validatedVersion == null || !AppUpdates.matchesVersionCode(publishedCode, validatedVersion)) {
                 targetFile.delete()
                 AppUpdates.clearPendingState(context, deleteFile = false)
                 return@withContext Result.success()
@@ -645,6 +650,14 @@ class AppUpdateWorker(
     }
 }
 
+class ReplacementReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent?) {
+        if (intent?.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+        AppUpdates.schedule(context)
+        runCatching { br.com.fiocodex.app.alerts.ApprovalService.startIfEligible(context) }
+    }
+}
+
 class AppUpdateStatusReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         if (intent?.action != AppUpdates.ACTION_INSTALL_STATUS) return
@@ -686,6 +699,9 @@ class AppUpdateStatusReceiver : BroadcastReceiver() {
                 }
                 AppUpdates.abandonSessionQuietly(installer, sessionId)
                 AppUpdates.clearPendingState(context, deleteFile = false)
+                if (status != PackageInstaller.STATUS_FAILURE_ABORTED) {
+                    AppUpdates.notifyVerificationPending(context, failed = true)
+                }
             }
         }
     }
@@ -813,7 +829,7 @@ internal fun AppUpdates.getInstalledVersionCode(context: Context): Long? {
     return info?.longVersionCode
 }
 
-internal fun AppUpdates.notifyVerificationPending(context: Context) {
+internal fun AppUpdates.notifyVerificationPending(context: Context, failed: Boolean = false) {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         val granted = ContextCompat.checkSelfPermission(
             context,
@@ -837,11 +853,12 @@ internal fun AppUpdates.notifyVerificationPending(context: Context) {
 
     val notification = NotificationCompat.Builder(context, CHANNEL_UPDATES)
         .setSmallIcon(android.R.drawable.stat_notify_sync)
-        .setContentTitle("Atualização ainda não confirmada")
-        .setContentText("O Android ainda não concluiu a atualização. Verifique o Play Protect.")
+        .setContentTitle(if (failed) "Atualização não instalada" else "Atualização ainda não confirmada")
+        .setContentText(if (failed) "Confira o aviso do Android." else "O Android ainda não concluiu a atualização. Verifique o Play Protect.")
         .setStyle(
             NotificationCompat.BigTextStyle().bigText(
-                "O Android ainda não confirmou a instalação da atualização após 15 minutos. " +
+                if (failed) "O Android não instalou a atualização. Verifique os avisos do sistema e mantenha o Play Protect ativo."
+                else "O Android ainda não confirmou a instalação da atualização após 15 minutos. " +
                     "Verifique o Play Protect ou eventuais avisos do sistema."
             )
         )

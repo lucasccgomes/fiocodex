@@ -6,6 +6,14 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AppUpdatesTest {
+    @Test fun privateReleaseMustMatchApkVersionAndLegacyMetadataIsSupported() {
+        assertTrue(AppUpdates.matchesVersionCode(23, 23))
+        assertTrue(AppUpdates.matchesVersionCode(-1, 23))
+        assertFalse(AppUpdates.matchesVersionCode(22, 23))
+        assertFalse(AppUpdates.matchesVersionCode(23, 22))
+        assertFalse(AppUpdates.matchesVersionCode(0, 23))
+    }
+
     @Test fun pairedRequestsCannotLeaveTheServer() {
         val client = okhttp3.OkHttpClient()
         fun source(origin: String) = br.com.fiocodex.app.update.HybridSource(origin, "test", client)

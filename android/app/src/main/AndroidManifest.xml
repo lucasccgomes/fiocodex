@@ -26,6 +26,11 @@
         android:roundIcon="@drawable/ic_launcher"
         android:supportsRtl="true"
         android:theme="@style/Theme.FioCodex">
+        <receiver android:name=".update.ReplacementReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
         <receiver android:name=".update.AppUpdateStatusReceiver" android:exported="false" />
         <service android:name=".alerts.ApprovalService" android:exported="false" android:stopWithTask="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-visible approval alerts from a paired private server over WebSocket" />

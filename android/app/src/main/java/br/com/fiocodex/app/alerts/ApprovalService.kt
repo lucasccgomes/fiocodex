@@ -19,6 +19,8 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import br.com.fiocodex.app.MainActivity
+import br.com.fiocodex.app.BuildConfig
+import br.com.fiocodex.app.update.AppUpdates
 import br.com.fiocodex.app.R
 import br.com.fiocodex.app.data.AccessCookieJar
 import br.com.fiocodex.app.data.SecureSessionStore
@@ -151,10 +153,19 @@ class ApprovalService : Service() {
                     accessLoginNotified = false
                     NotificationManagerCompat.from(applicationContext).cancel(NOTIF_ACCESS_LOGIN_ID)
                     triggerAlertsCheck(origin, token)
+                    // A release may have appeared while this socket was disconnected.
+                    AppUpdates.schedule(applicationContext)
                 }
 
                 override fun onMessage(webSocket: WebSocket, text: String) {
                     if (webSocket !== activeWebSocket) return
+                    val event = runCatching { JSONObject(text) }.getOrNull()
+                    if (event?.optString("type") == "update") {
+                        if (AppUpdates.newer(event.optString("version"), BuildConfig.VERSION_NAME)) {
+                            AppUpdates.schedule(applicationContext, fromServer = true)
+                        }
+                        return
+                    }
                     triggerAlertsCheck(origin, token)
                 }
 
