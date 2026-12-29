@@ -7,7 +7,7 @@ grep -Fq "package: name='br.com.fiocodex.app' versionCode='$code' versionName='$
 "${safe[@]}" --entrypoint "$bt/aapt" "$JAVA_IMAGE" dump resources unsigned.apk > "$job/res"
 [[ $(grep -Ec 'spec resource .*:drawable/pose_[0-8]:' "$job/res") == 9 ]]
 "${safe[@]}" --entrypoint "$bt/aapt" "$JAVA_IMAGE" dump xmltree unsigned.apk AndroidManifest.xml > "$job/xml"
-for pose in Happy Attention Sleep Surprise Celebrate; do grep -Fq "br.com.fiocodex.app.Launcher$pose" "$job/xml"; done
+for pose in Happy Attention Sleep Surprise Celebrate Curious Wave; do grep -Fq "br.com.fiocodex.app.Launcher$pose" "$job/xml"; done
 if grep -q 'MascotWidget' "$job/xml"; then exit 1; fi
 "${safe[@]}" -v "$PWD/sign:/keys:ro" --entrypoint "$bt/apksigner" "$JAVA_IMAGE" sign --ks /keys/pilot.jks --ks-pass file:/keys/pass --out signed.apk unsigned.apk
 "${safe[@]}" --entrypoint "$bt/apksigner" "$JAVA_IMAGE" verify --print-certs signed.apk > "$job/certs"

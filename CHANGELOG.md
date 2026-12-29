@@ -1,5 +1,9 @@
 # Histórico
 
+## 0.2.16
+
+- Sete expressões no ícone pessoal, reações ao toque e ao carinho, respiração e piscadas nos dois temas. Sem widget.
+
 ## 0.2.11
 
 - Agenda de tarefas com horários, aprovação, resultado e motivo de bloqueio. Acesso à revisão original sem executar ações pela agenda.

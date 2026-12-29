@@ -199,8 +199,8 @@ fun PersonalIconSettings() {
     if (BuildConfig.PERSONAL_ICONS) {
         FioCard {
             Text("Ícone do aplicativo", color = palette.text, fontWeight = FontWeight.Bold)
-            Text("A expressão muda com a fila, as ações sensíveis, a pausa e as aprovações. A demonstração dura um minuto e volta ao estado real.", color = palette.textSec)
-            FioButton(text = "Testar cinco expressões", onClick = {
+            Text("O ícone acompanha o horário e a fila. Na tela inicial do app, toque para brincar ou segure para fazer carinho. O teste dura 63 segundos e restaura o ícone atual.", color = palette.textSec)
+            FioButton(text = "Testar sete expressões", onClick = {
                 LauncherIcon.demonstrate(context.applicationContext)
             }, modifier = Modifier.fillMaxWidth())
         }
@@ -333,7 +333,7 @@ fun PersonalIconSettings() {
 }
 
 @Composable
-fun AnimatedPersonalIcon(pending: Boolean) {
+fun AnimatedPersonalIcon(pending: Boolean, reaction: Int = 0) {
     val context = LocalContext.current
     val palette = FioTheme.palette
     val rev by PersonalIcon.revision.collectAsState()
@@ -356,7 +356,15 @@ fun AnimatedPersonalIcon(pending: Boolean) {
 
     val approved by PersonalIcon.approvedAt.collectAsState()
     var pose by remember(rev) { mutableStateOf(0) }
-    LaunchedEffect(frames, pending, approved) {
+    val breathing = remember { Animatable(0f) }
+    LaunchedEffect(pending) {
+        if (!android.animation.ValueAnimator.areAnimatorsEnabled()) return@LaunchedEffect
+        breathing.animateTo(1f, androidx.compose.animation.core.infiniteRepeatable(
+            tween(if (pending) 1260 else 1850, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+            androidx.compose.animation.core.RepeatMode.Reverse))
+    }
+    var handled by remember { mutableStateOf(0) }
+    LaunchedEffect(frames, pending, approved, reaction) {
         if (frames == null || !android.animation.ValueAnimator.areAnimatorsEnabled()) return@LaunchedEffect
         suspend fun play(vararg sequence: Pair<Int, Int>) {
             for ((index, ms) in sequence) {
@@ -364,13 +372,24 @@ fun AnimatedPersonalIcon(pending: Boolean) {
                 kotlinx.coroutines.delay(ms.toLong())
             }
         }
-        if (approved > 0 && android.os.SystemClock.elapsedRealtime() - approved < 8000) {
-            play(3 to 640, 7 to 350, 8 to 680, 3 to 420)
-        } else play(8 to 720)
+        val fresh = reaction != handled
+        handled = reaction
+        when {
+            fresh && reaction < 0 -> play(1 to 160, 7 to 400, 3 to 680, 1 to 130)
+            fresh && reaction > 0 && reaction % 2 == 0 -> play(2 to 360, 8 to 680)
+            fresh && reaction > 0 -> play(6 to 330, 7 to 360, 3 to 520)
+            approved > 0 && android.os.SystemClock.elapsedRealtime() - approved < 8000 ->
+                play(3 to 640, 7 to 350, 8 to 680, 3 to 420)
+            else -> play(8 to 720)
+        }
         while (true) {
-            if (pending) play(4 to 810, 6 to 550, 4 to 750)
-            else play(5 to 1800, 1 to 180, 2 to 900)
-            play(0 to 1350, 1 to 165, 0 to 830, 7 to 330, 2 to 1050, 8 to 730, 0 to 960)
+            val night = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) !in 6..21
+            when {
+                pending -> play(4 to 2300, 1 to 125, 4 to 1150, 2 to 920)
+                night -> play(5 to 5100, 1 to 170, 2 to 1100)
+                else -> play(0 to 2350, 1 to 130, 0 to 1400, 2 to 1250)
+            }
+            play(0 to 1950, 1 to 135, 0 to 1600, 7 to 340, 0 to 950)
         }
     }
     val eyes = remember(rev) {
@@ -405,7 +424,10 @@ fun AnimatedPersonalIcon(pending: Boolean) {
             glowAlpha.snapTo(0f)
             return@LaunchedEffect
         }
-        if (pose == 5 || pose == 1) return@LaunchedEffect
+        offsetY.snapTo(0f)
+        rotation.snapTo(0f)
+        glowAlpha.snapTo(0f)
+        if (pose !in listOf(3, 6, 8)) return@LaunchedEffect
         glowAlpha.snapTo(if (pose == 3 || pose == 6) .55f else .12f)
         launch {
             offsetY.animateTo(-10f, tween(170, easing = FastOutSlowInEasing))
@@ -425,8 +447,11 @@ fun AnimatedPersonalIcon(pending: Boolean) {
         modifier = Modifier
             .size(64.dp)
             .graphicsLayer {
-                translationY = offsetY.value
-                rotationZ = rotation.value
+                val breath = breathing.value
+                translationY = offsetY.value - 1.6.dp.toPx() * breath
+                scaleY = 1f + .026f * breath
+                scaleX = 1f + .012f * breath
+                rotationZ = rotation.value + 2.4f * breath
             },
         contentAlignment = Alignment.Center
     ) {

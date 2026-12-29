@@ -3,7 +3,7 @@ package br.com.fiocodex.app.ui.components
 import android.animation.ValueAnimator
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
@@ -15,6 +15,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import br.com.fiocodex.app.ui.theme.FioTheme
@@ -49,6 +50,7 @@ internal fun SignalMeter(value: Double?, color: Color) {
 }
 
 // Only the drawing layer reads the clock. All geometry and brushes are cached.
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 internal fun NeuralMascot(pending: Boolean) {
     val p = FioTheme.palette
@@ -60,6 +62,14 @@ internal fun NeuralMascot(pending: Boolean) {
     } else remember { mutableFloatStateOf(0f) }
     val wave = remember { Animatable(1f) }
     val scope = rememberCoroutineScope()
+    var reaction by remember { mutableIntStateOf(0) }
+    fun react(affection: Boolean) {
+        reaction = (kotlin.math.abs(reaction) + 1) * if (affection) -1 else 1
+        scope.launch {
+            wave.snapTo(0f)
+            wave.animateTo(1f, tween(if (affection) 1250 else 780, easing=LinearOutSlowInEasing))
+        }
+    }
     val ice = if (p.isDark) Color(0xff52e4e7) else Color(0xff008798)
     val violet = p.syncra
     val blue = p.primary
@@ -77,6 +87,12 @@ internal fun NeuralMascot(pending: Boolean) {
         }
         val links = listOf(0 to 1, 0 to 2, 1 to 3, 2 to 3, 1 to 4, 3 to 4, 2 to 5,
             3 to 5, 3 to 6, 4 to 7, 5 to 6, 6 to 7, 6 to 8, 7 to 9, 8 to 9)
+        val heart = Path().apply {
+            val d = 6.dp.toPx()
+            moveTo(0f, d)
+            cubicTo(-2*d, -.4f*d, -.7f*d, -1.6f*d, 0f, -.5f*d)
+            cubicTo(.7f*d, -1.6f*d, 2*d, -.4f*d, 0f, d)
+        }
         val ring = Stroke(1.6.dp.toPx(), cap = StrokeCap.Round)
         val bounds = c - Offset(radius,radius)
         val diameter = Size(radius*2,radius*2)
@@ -108,6 +124,16 @@ internal fun NeuralMascot(pending: Boolean) {
                 drawArc(blue, -360*t + 180*side + 88f, 22f, false, bounds, diameter, style=ring)
             }
             drawCircle(blue.copy(alpha=.3f), radius, c, style=Stroke(thin))
+            if (burst < 1f && reaction < 0) {
+                for (side in listOf(-1, 1)) {
+                    translate(
+                        c.x + side * (radius + 18.dp.toPx()*burst),
+                        c.y - (if (side < 0) 32 else 42).dp.toPx()*burst
+                    ) {
+                        drawPath(heart, Color(0xfff04b80), alpha = 1f - burst*burst)
+                    }
+                }
+            }
             if (burst < 1f) drawCircle(ice.copy(alpha=(1f-burst)*.8f),
                 radius+reach*burst, c, style=ring)
         }
@@ -117,13 +143,12 @@ internal fun NeuralMascot(pending: Boolean) {
             scaleX = 1f + .09f*pulse
             scaleY = scaleX
             rotationZ = -5f*pulse
-        }.then(if (animated) Modifier.clickable(
+        }.then(if (animated) Modifier.combinedClickable(
             interactionSource=remember { MutableInteractionSource() }, indication=null,
-            role=Role.Button, onClickLabel="Animar mascote"
-        ) {
-            scope.launch { wave.snapTo(0f); wave.animateTo(1f, tween(780, easing=LinearOutSlowInEasing)) }
-        } else Modifier), contentAlignment=Alignment.Center) {
-            AnimatedPersonalIcon(pending)
+            role=Role.Button, onClickLabel="Brincar com a mascote",
+            onLongClickLabel="Fazer carinho", onLongClick={ react(true) }, onClick={ react(false) }
+        ) else Modifier), contentAlignment=Alignment.Center) {
+            AnimatedPersonalIcon(pending, reaction)
         }
     }
 }

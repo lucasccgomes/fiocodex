@@ -6,22 +6,30 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.SystemClock
 import br.com.fiocodex.app.data.AppStateResponse
-import br.com.fiocodex.app.data.WorkItem
+import java.util.Calendar
 import kotlinx.coroutines.*
 
-enum class Expression { Happy, Attention, Sleep, Surprise, Celebrate }
+enum class Expression { Happy, Attention, Sleep, Surprise, Celebrate, Curious, Wave }
 
-internal fun expressionFor(state: AppStateResponse, approved: Boolean): Expression = when {
+internal fun idleExpression(hour: Int) = when (hour) {
+    in 6..9 -> Expression.Wave
+    in 14..17 -> Expression.Curious
+    in 10..21 -> Expression.Happy
+    else -> Expression.Sleep
+}
+
+internal fun expressionFor(state: AppStateResponse, approved: Boolean, hour: Int = 12): Expression = when {
     approved -> Expression.Celebrate
     state.server.paused -> Expression.Sleep
-    state.items.any { it.status == "uncertain" || (it.canDecide && it.isSensitiveAction) } -> Expression.Surprise
+    state.items.any { it.status == "uncertain" || (it.canDecide && (it.isSensitiveAction || it.subcategory.equals("Falhas", true))) } -> Expression.Surprise
     state.items.any { it.canDecide } -> Expression.Attention
-    else -> Expression.Happy
+    else -> idleExpression(hour)
 }
 
 object LauncherIcon {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private var normal = Expression.Happy
+    // Happy is the clear queue sentinel. Resolve its time-dependent pose only at render.
+    private var normal: Expression? = null
     private var preview: Expression? = null
     private var celebrationUntil = 0L
     private var applied: Expression? = null
@@ -41,6 +49,19 @@ object LauncherIcon {
         render(c)
     }
 
+    suspend fun followClock(c: Context) {
+        if (!BuildConfig.PERSONAL_ICONS || Build.VERSION.SDK_INT < 33) return
+        while (currentCoroutineContext().isActive) {
+            val next = Calendar.getInstance()
+            next.set(Calendar.MINUTE, 0)
+            next.set(Calendar.SECOND, 0)
+            next.set(Calendar.MILLISECOND, 0)
+            next.add(Calendar.HOUR_OF_DAY, 1)
+            delay((next.timeInMillis - System.currentTimeMillis()).coerceAtLeast(1000L))
+            synchronized(this) { render(c) }
+        }
+    }
+
     @Synchronized fun approved(c: Context) {
         if (!BuildConfig.PERSONAL_ICONS) return
         celebrationUntil = SystemClock.elapsedRealtime() + 60000
@@ -52,17 +73,12 @@ object LauncherIcon {
         if (!BuildConfig.PERSONAL_ICONS || demo?.isActive == true) return
         demo = scope.launch {
             try {
-                val clear = AppStateResponse()
-                val waiting = clear.copy(items = listOf(WorkItem("preview", status = "pending")))
-                val samples = listOf(clear, waiting, waiting.copy(server = clear.server.copy(paused = true)),
-                    clear.copy(items = listOf(WorkItem("preview", status = "pending", action = "deploy"))),
-                    clear.copy(items = listOf(WorkItem("preview", status = "approved"))))
-                for (sample in samples) {
+                for (sample in Expression.entries) {
                     synchronized(this@LauncherIcon) {
-                        preview = expressionFor(sample, sample.items.firstOrNull()?.status == "approved")
+                        preview = sample
                         render(c)
                     }
-                    delay(12000)
+                    delay(9000)
                 }
             } finally {
                 synchronized(this@LauncherIcon) { preview = null; render(c) }
@@ -73,7 +89,11 @@ object LauncherIcon {
     private fun render(c: Context) {
         if (Build.VERSION.SDK_INT < 33) return
         val target = preview ?: if (SystemClock.elapsedRealtime() < celebrationUntil)
-            Expression.Celebrate else normal
+            Expression.Celebrate else when (val status = normal) {
+                Expression.Happy -> idleExpression(Calendar.getInstance().get(Calendar.HOUR_OF_DAY))
+                null -> if (applied == null) return else idleExpression(Calendar.getInstance().get(Calendar.HOUR_OF_DAY))
+                else -> status
+            }
         if (target == applied) return
         val pm = c.packageManager
         val changes = Expression.entries.map { pose ->

@@ -67,7 +67,7 @@ fun FioCodexApp(
     viewModel: FioCodexViewModel
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    LaunchedEffect(uiState.appState, uiState.isPaired, uiState.isDemoMode) {
+    LaunchedEffect(uiState.appState, uiState.isPaired, uiState.isDemoMode, uiState.isOffline) {
         if (uiState.isPaired && !uiState.isDemoMode && !uiState.isOffline) {
             LauncherIcon.sync(activity.applicationContext, uiState.appState)
         }
