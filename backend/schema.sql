@@ -13,3 +13,8 @@ create table if not exists events(seq bigint generated always as identity primar
 create table if not exists usage(model text not null,project text not null,tokens bigint check(tokens>=0),created_at timestamptz not null default now());
 create table if not exists providers(model text primary key, status text not null, quota_percent real check(quota_percent between 0 and 100),reset_at timestamptz, updated_at timestamptz not null default now());
 create table if not exists router_totals(day date primary key, calls bigint not null check(calls>=0), tokens bigint not null check(tokens>=0));
+create table if not exists attachments (
+    digest text primary key check (digest ~ '^[0-9a-f]{64}$'),
+    data bytea not null check (octet_length(data) between 1 and 8388608)
+);
+create table if not exists preview_refs(ref text primary key, item_id uuid unique not null references items);

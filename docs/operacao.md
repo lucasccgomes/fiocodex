@@ -36,7 +36,7 @@ printf '%s' '{"status":"available","project":"Exemplo","tokens":123}' | docker c
 
 ## Limites
 
-A fila inicia pausada. Registrar uma decisão não executa Git, deploy ou publicação. Os executores externos estão desabilitados no piloto. A aprovação de mídia remota fica bloqueada enquanto não houver armazenamento imutável. A atualização por WebSocket fornece somente um aviso de sincronização. O catálogo inclui modelos conhecidos sem presumir disponibilidade. Métricas de recursos refletem o ambiente visto pelo contêiner.
+A fila inicia pausada. Registrar uma decisão não executa Git, deploy ou publicação. Os executores externos estão desabilitados no piloto. A aprovação de links externos permanece bloqueada. Use anexos privados conforme o contrato da API. A atualização por WebSocket fornece somente um aviso de sincronização. O catálogo inclui modelos conhecidos sem presumir disponibilidade. Métricas de recursos refletem o ambiente visto pelo contêiner.
 
 ## Backup privado
 

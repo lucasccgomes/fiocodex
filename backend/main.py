@@ -19,7 +19,7 @@ from fastapi import (
     WebSocket,
     WebSocketDisconnect,
 )
-from fastapi.responses import JSONResponse, FileResponse
+from fastapi.responses import JSONResponse, FileResponse, Response
 from mirror import ROOT as RELEASES, TAG
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
@@ -94,7 +94,7 @@ class Proposal(Message):
     diff: str = Field("", max_length=50000)
     media: list[
         Annotated[
-            str, StringConstraints(pattern=r"^https://[^\s@?#]+$", max_length=1000)
+            str, StringConstraints(pattern=r"^(https://[^\s@?#]+|fio:sha256:[0-9a-f]{64})$", max_length=1000)
         ]
     ] = Field(default_factory=list, max_length=10)
 
@@ -193,6 +193,30 @@ def session(authorization: str = Header("")):
 
 
 Session = Annotated[tuple, Depends(session)]
+
+def store_image(c, data):
+    if not 0 < len(data) <= 8388608 or not data.startswith(
+        (b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff")
+    ):
+        raise ValueError("Use PNG ou JPEG até 8 MiB")
+    digest = hashlib.sha256(data).hexdigest()
+    c.execute("insert into attachments values (%s,%s) on conflict do nothing", (digest, data))
+    return "fio:sha256:" + digest
+
+
+def verified_image(c, digest):
+    row = c.execute("select data from attachments where digest=%s", (digest,)).fetchone()
+    if not row or hashlib.sha256(row["data"]).hexdigest() != digest:
+        raise HTTPException(404, "Anexo indisponível")
+    return row["data"]
+
+
+@app.get("/v1/images/{digest}")
+def image(digest: str, s: Session):
+    data = verified_image(s[0], digest)
+    mime = "image/png" if data.startswith(b"\x89PNG") else "image/jpeg"
+    return Response(data, media_type=mime, headers={"X-Content-Type-Options": "nosniff"})
+
 
 
 def release_info():
@@ -414,8 +438,12 @@ def decide(id: UUID, data: Decision, s: Session):
     if data.decision == "approve":
         if row["content"]["action"] == "publish" and not data.public_consent:
             raise HTTPException(403, "Confirme a publicação pública desta versão")
-        if row["content"].get("media"):
-            raise HTTPException(409, "A aprovação de mídia exige anexos imutáveis")
+        if row["content"]["target"] == "TESTE · Sem publicação":
+            raise HTTPException(409, "Teste sem publicação")
+        for ref in row["content"].get("media", []):
+            if not ref.startswith("fio:sha256:"):
+                raise HTTPException(409, "A aprovação de mídia exige anexos imutáveis")
+            verified_image(c, ref[11:])
     status = {"approve": "approved", "reject": "rejected", "revise": "changes"}[
         data.decision
     ]

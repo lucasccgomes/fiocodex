@@ -26,10 +26,15 @@ import androidx.compose.ui.unit.sp
 import br.com.fiocodex.app.data.WorkItem
 import br.com.fiocodex.app.ui.theme.FioTheme
 import coil.compose.SubcomposeAsyncImage
+import androidx.compose.runtime.key
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.platform.LocalContext
+import br.com.fiocodex.app.data.loadPrivateImage
 
 @Composable
 fun PostPreviewCard(
     item: WorkItem,
+    onLoaded: (String) -> Unit = {},
     locked: Boolean = false
 ) {
     val p = FioTheme.palette
@@ -108,12 +113,26 @@ fun PostPreviewCard(
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold
                             )
-                            SubcomposeAsyncImage(
-                                model = if (mediaUrl.startsWith("https://demo.codex.local.example/media/")) {
+                            val context = LocalContext.current.applicationContext
+                            val model: Any? = when {
+                                mediaUrl.startsWith("fio:sha256:") -> key(mediaUrl) {
+                                    produceState<Any?>(null) {
+                                        value = try {
+                                            loadPrivateImage(context, mediaUrl)
+                                        } catch (_: Exception) {
+                                            null
+                                        }
+                                    }.value
+                                }
+                                mediaUrl.startsWith("https://demo.codex.local.example/media/") ->
                                     br.com.fiocodex.app.R.drawable.ic_launcher
-                                } else mediaUrl,
+                                else -> mediaUrl
+                            }
+                            SubcomposeAsyncImage(
+                                model = model,
+                                onSuccess = { if (model is ByteArray) onLoaded(mediaUrl) },
                                 contentDescription = "Mídia anexa ${idx + 1}",
-                                contentScale = ContentScale.Crop,
+                                contentScale = ContentScale.Fit,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .heightIn(min = 90.dp, max = 210.dp)
@@ -127,13 +146,13 @@ fun PostPreviewCard(
                                     ) {
                                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                             Text(
-                                                text = "Mídia HTTPS vinculada à ${item.versionLabel}",
+                                                text = "Prévia indisponível · ${item.versionLabel}",
                                                 color = p.text,
                                                 fontSize = 12.sp,
                                                 fontWeight = FontWeight.Bold
                                             )
                                             Text(
-                                                text = mediaUrl,
+                                                text = if (mediaUrl.startsWith("fio:")) "Confira a conexão e reabra a prévia." else mediaUrl,
                                                 color = p.textSec,
                                                 fontSize = 11.sp
                                             )

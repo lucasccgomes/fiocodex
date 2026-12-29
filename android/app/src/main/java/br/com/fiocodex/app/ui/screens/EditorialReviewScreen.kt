@@ -62,6 +62,8 @@ fun EditorialReviewScreen(
     var showReviseSheet by remember { mutableStateOf(false) }
     var showRejectSheet by remember { mutableStateOf(false) }
 
+    var loaded by remember(item.digest) { mutableStateOf(emptySet<String>()) }
+    val mediaReady = (uiState.isDemoMode || item.media.all { it in loaded }) && item.target != "TESTE · Sem publicação"
     val canDecide = uiState.canDecideItem(item)
     val isUncertain = uiState.uncertainItemIds.contains(item.id) || item.status.equals("uncertain", ignoreCase = true)
     val (accent, _, _) = subcategoryAccent(item.subcategory, item.category, p)
@@ -141,6 +143,7 @@ fun EditorialReviewScreen(
             item {
                 PostPreviewCard(
                     item = item,
+                    onLoaded = { loaded = loaded + it },
                     locked = item.status.equals("approved", ignoreCase = true) || item.status.equals("done", ignoreCase = true)
                 )
             }
@@ -174,7 +177,7 @@ fun EditorialReviewScreen(
                     },
                     onClick = { showApproveSheet = true },
                     style = FioButtonStyle.PRIMARY,
-                    enabled = canDecide && !uiState.isSubmitting,
+                    enabled = mediaReady && canDecide && !uiState.isSubmitting,
                     modifier = Modifier.fillMaxWidth()
                 )
                 Row(

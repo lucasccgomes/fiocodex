@@ -154,6 +154,29 @@ class TestAPI(unittest.TestCase):
                 ).fetchone()
             )
 
+    def test_private_images(self):
+        from main import store_image
+        data = b"\x89PNG\r\n\x1a\nexample"
+        with db() as c:
+            ref = store_image(c, data)
+        path = "/v1/images/" + ref.split(":")[-1]
+        self.assertEqual(self.http.get(path).status_code, 401)
+        self.assertEqual(self.http.get(path, headers=self.headers).content, data)
+        missing = "fio:sha256:" + "0" * 64
+        self.assertEqual(self.post(self.url, self.publish(3, [missing])).status_code, 404)
+        self.assertEqual(self.post(self.url, self.publish(4, [ref])).status_code, 200)
+
+    def test_dry_run(self):
+        from preview import submit
+        import base64
+        with db() as c:
+            result = submit(c, dict(reference=str(uuid4()), subcategory="Dia a Dia",
+                title="Teste", body="Texto", target="TESTE · Sem publicação",
+                images=[base64.b64encode(b"\xff\xd8\xffexample").decode()]))
+        payload = dict(self.data, digest=result["digest"])
+        url = "/v1/items/" + result["id"] + "/decision"
+        self.assertEqual(self.post(url, payload).status_code, 409)
+
     def test_media(self):
         self.assertEqual(
             self.post(
