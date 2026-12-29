@@ -15,8 +15,9 @@ android {
         applicationId = "br.com.fiocodex.app"
         minSdk = 28
         targetSdk = 36
-        versionCode = 15
-        versionName = "0.2.4"
+        versionCode = 16
+        versionName = "0.2.5"
+        buildConfigField("boolean", "PERSONAL_ICONS", "false")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

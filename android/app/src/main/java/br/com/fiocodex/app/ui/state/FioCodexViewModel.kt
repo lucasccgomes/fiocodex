@@ -336,6 +336,7 @@ class FioCodexViewModel(application: Application) : AndroidViewModel(application
                     publicConsent = publicConsent
                 )
                 if (decision == "approve") {
+                    if (!_uiState.value.isDemoMode) br.com.fiocodex.app.LauncherIcon.approved(getApplication())
                     br.com.fiocodex.app.ui.components.PersonalIcon.approvedAt.value =
                         android.os.SystemClock.elapsedRealtime()
                 }

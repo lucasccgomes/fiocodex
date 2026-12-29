@@ -65,6 +65,11 @@ fun FioCodexApp(
     viewModel: FioCodexViewModel
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    LaunchedEffect(uiState.appState, uiState.isPaired, uiState.isDemoMode) {
+        if (uiState.isPaired && !uiState.isDemoMode && !uiState.isOffline) {
+            LauncherIcon.sync(activity.applicationContext, uiState.appState)
+        }
+    }
     val notificationPermission = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
     ) { granted -> if (granted) ApprovalService.startIfEligible(activity) }

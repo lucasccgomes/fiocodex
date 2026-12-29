@@ -195,6 +195,9 @@ object AppUpdates {
         val pm = context.packageManager
         val installedInfo = getInstalledPackageInfo(pm, context.packageName) ?: return null
         val archiveInfo = getArchivePackageInfo(pm, apkFile.absolutePath) ?: return null
+        if (BuildConfig.PERSONAL_ICONS && archiveInfo.activities?.none {
+                it.name == context.packageName + ".LauncherHappy"
+            } != false) return null
 
         if (archiveInfo.packageName != context.packageName || apkFile.name != expectedAssetName("v${archiveInfo.versionName}")) {
             return null
@@ -461,7 +464,7 @@ object AppUpdates {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 pm.getPackageArchiveInfo(
                     apkPath,
-                    PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong())
+                    PackageManager.PackageInfoFlags.of((PackageManager.GET_SIGNING_CERTIFICATES or PackageManager.GET_ACTIVITIES or PackageManager.MATCH_DISABLED_COMPONENTS).toLong())
                 )
             } else {
                 pm.getPackageArchiveInfo(apkPath, PackageManager.GET_SIGNING_CERTIFICATES)

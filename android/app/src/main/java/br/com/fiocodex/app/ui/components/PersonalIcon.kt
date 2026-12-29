@@ -1,23 +1,14 @@
 package br.com.fiocodex.app.ui.components
 
+import br.com.fiocodex.app.BuildConfig
+import br.com.fiocodex.app.LauncherIcon
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.rotate
 import android.content.Context
-import android.content.Intent
-import android.content.pm.ShortcutInfo
-import android.content.pm.ShortcutManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.Canvas
-import android.graphics.Color as AndroidColor
 import android.graphics.ImageDecoder
-import android.graphics.Paint
-import android.graphics.PorterDuff
-import android.graphics.PorterDuffXfermode
-import android.graphics.Rect
-import android.graphics.RectF
-import android.graphics.drawable.Icon
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -59,7 +50,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import br.com.fiocodex.app.MainActivity
 import br.com.fiocodex.app.ui.theme.FioTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -71,15 +61,8 @@ import kotlin.math.min
 
 object PersonalIcon {
     private const val FILE_NAME = "personal_icon.png"
-    private const val SHORTCUT_ID = "fiocodex_personal_shortcut"
     private const val MAX_SIZE_PX = 512
-    private const val AMBER_RING_HEX = 0xFFF59E0B.toInt()
-    private const val AMBER_BADGE_HEX = 0xFFD97706.toInt()
-
     internal val revision = MutableStateFlow(0)
-
-    @Volatile
-    private var lastSyncedState: Pair<Boolean, Int>? = null
 
     internal fun iconFile(context: Context): File = File(context.applicationContext.filesDir, FILE_NAME)
 
@@ -189,73 +172,9 @@ object PersonalIcon {
         if (deleted) {
             sheet(context).delete()
             File(context.filesDir, "eyes.txt").delete()
-            val manager = context.getSystemService(ShortcutManager::class.java)
-            if (manager?.pinnedShortcuts?.any { it.id == SHORTCUT_ID } == true) {
-                manager.updateShortcuts(listOf(ShortcutInfo.Builder(context, SHORTCUT_ID)
-                    .setShortLabel("FioCodex").setLongLabel("FioCodex")
-                    .setIcon(Icon.createWithResource(context, br.com.fiocodex.app.R.drawable.ic_launcher)).build()))
-            }
             revision.value += 1
-            lastSyncedState = null
         }
         return deleted
-    }
-
-    internal fun pinShortcut(context: Context, pending: Boolean = false): Result<Unit> = runCatching {
-        val appContext = context.applicationContext
-        val base = loadBitmap(appContext)
-            ?: throw IllegalStateException("Escolha uma foto antes de fixar o atalho.")
-        val manager = appContext.getSystemService(ShortcutManager::class.java)
-            ?: throw IllegalStateException("Gerenciador de atalhos indisponível.")
-        if (!manager.isRequestPinShortcutSupported) {
-            throw IllegalStateException("Este launcher não suporta atalhos fixados.")
-        }
-
-        val shortcut = buildShortcutInfo(appContext, base, pending)
-        val accepted = manager.requestPinShortcut(shortcut, null)
-        if (!accepted) {
-            throw IllegalStateException("O sistema não aceitou fixar o atalho.")
-        }
-    }
-
-    fun update(context: Context, pending: Boolean) {
-        lastSyncedState = pending to revision.value
-        runCatching { MascotWidget.refresh(context, pending) }
-        runCatching {
-            val appContext = context.applicationContext
-            val base = loadBitmap(appContext) ?: return
-            val manager = appContext.getSystemService(ShortcutManager::class.java) ?: return
-            val hasShortcut = manager.pinnedShortcuts.any { it.id == SHORTCUT_ID } ||
-                manager.dynamicShortcuts.any { it.id == SHORTCUT_ID }
-            if (!hasShortcut) return
-
-            val updated = buildShortcutInfo(appContext, base, pending)
-            manager.updateShortcuts(listOf(updated))
-        }
-    }
-
-    internal fun syncIfChanged(context: Context, pending: Boolean, rev: Int) {
-        val next = pending to rev
-        if (lastSyncedState == next) return
-        update(context, pending)
-    }
-
-    private fun buildShortcutInfo(
-        context: Context,
-        sourceBitmap: Bitmap,
-        pending: Boolean
-    ): ShortcutInfo {
-        val rendered = renderShortcutBitmap(sourceBitmap, pending)
-        val launchIntent = Intent(context, MainActivity::class.java).apply {
-            action = Intent.ACTION_MAIN
-            addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        }
-        return ShortcutInfo.Builder(context, SHORTCUT_ID)
-            .setShortLabel(if (pending) "FioCodex •" else "FioCodex")
-            .setLongLabel(if (pending) "FioCodex (pendências)" else "FioCodex")
-            .setIcon(Icon.createWithBitmap(rendered))
-            .setIntent(launchIntent)
-            .build()
     }
 
     private fun cropSquareMax512(source: Bitmap): Bitmap {
@@ -271,68 +190,22 @@ object PersonalIcon {
         return scaled
     }
 
-    internal fun renderShortcutBitmap(source: Bitmap, pending: Boolean): Bitmap {
-        val size = 256
-        val output = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(output)
-        val radius = size / 2f
-        val ringWidth = if (pending) 16f else 0f
-        val inset = if (pending) ringWidth / 2f + 2f else 0f
-
-        val circleBitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        val circleCanvas = Canvas(circleBitmap)
-        val maskPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-        circleCanvas.drawCircle(radius, radius, radius - inset, maskPaint)
-        maskPaint.xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_IN)
-        val dst = Rect(
-            inset.toInt(),
-            inset.toInt(),
-            (size - inset).toInt(),
-            (size - inset).toInt()
-        )
-        circleCanvas.drawBitmap(source, null, dst, maskPaint)
-        canvas.drawBitmap(circleBitmap, 0f, 0f, null)
-        circleBitmap.recycle()
-
-        if (pending) {
-            val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                style = Paint.Style.STROKE
-                strokeWidth = ringWidth
-                color = AMBER_RING_HEX
-            }
-            canvas.drawOval(
-                RectF(
-                    ringWidth / 2f + 2f,
-                    ringWidth / 2f + 2f,
-                    size - ringWidth / 2f - 2f,
-                    size - ringWidth / 2f - 2f
-                ),
-                ringPaint
-            )
-
-            val badgeRadius = 34f
-            val cx = size - badgeRadius - 10f
-            val cy = badgeRadius + 10f
-            val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                style = Paint.Style.FILL
-                color = AndroidColor.WHITE
-            }
-            val badgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                style = Paint.Style.FILL
-                color = AMBER_BADGE_HEX
-            }
-            canvas.drawCircle(cx, cy, badgeRadius + 6f, borderPaint)
-            canvas.drawCircle(cx, cy, badgeRadius, badgePaint)
-        }
-
-        return output
-    }
 }
 
 @Composable
-fun PersonalIconSettings(pending: Boolean) {
+fun PersonalIconSettings() {
     val context = LocalContext.current
     val palette = FioTheme.palette
+    if (BuildConfig.PERSONAL_ICONS) {
+        FioCard {
+            Text("Ícone do aplicativo", color = palette.text, fontWeight = FontWeight.Bold)
+            Text("A expressão muda com a fila, as ações sensíveis, a pausa e as aprovações. A demonstração dura um minuto e volta ao estado real.", color = palette.textSec)
+            FioButton(text = "Testar cinco expressões", onClick = {
+                LauncherIcon.demonstrate(context.applicationContext)
+            }, modifier = Modifier.fillMaxWidth())
+        }
+        return
+    }
     val scope = rememberCoroutineScope()
     val rev by PersonalIcon.revision.collectAsState()
 
@@ -354,9 +227,6 @@ fun PersonalIconSettings(pending: Boolean) {
             }
             result.onSuccess { bmp ->
                 previewBitmap = bmp
-                withContext(Dispatchers.IO) {
-                    PersonalIcon.update(context, pending = pending)
-                }
                 statusMessage = "Foto salva localmente com privacidade."
                 isError = false
             }.onFailure { err ->
@@ -404,7 +274,7 @@ fun PersonalIconSettings(pending: Boolean) {
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 Text(
-                    text = "Ícone pessoal e mascote",
+                    text = "Mascote no aplicativo",
                     color = palette.text,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold
@@ -428,29 +298,9 @@ fun PersonalIconSettings(pending: Boolean) {
                 enabled = !isBusy,
                 modifier = Modifier.weight(1f)
             )
-            FioButton(
-                text = "Fixar atalho",
-                onClick = {
-                    val result = PersonalIcon.pinShortcut(context, pending = pending)
-                    result.onSuccess {
-                        statusMessage = "Solicitação de atalho enviada ao launcher."
-                        isError = false
-                    }.onFailure { err ->
-                        statusMessage = err.message ?: "Não foi possível fixar o atalho."
-                        isError = true
-                    }
-                },
-                style = FioButtonStyle.SECONDARY,
-                enabled = previewBitmap != null && !isBusy,
-                modifier = Modifier.weight(1f)
-            )
         }
 
         if (previewBitmap != null) {
-            FioButton(text = "Adicionar ícone animado", onClick = {
-                isError = !runCatching { MascotWidget.pin(context) }.getOrDefault(false)
-                statusMessage = if (isError) "Adicione o widget FioCodex pela tela inicial." else "Confirme na tela inicial."
-            }, style = FioButtonStyle.PRIMARY, modifier = Modifier.fillMaxWidth())
             FioButton(
                 text = "Remover foto local",
                 onClick = {
@@ -458,7 +308,6 @@ fun PersonalIconSettings(pending: Boolean) {
                         isBusy = true
                         withContext(Dispatchers.IO) {
                             PersonalIcon.remove(context)
-                            MascotWidget.refresh(context)
                         }
                         previewBitmap = null
                         statusMessage = "Foto local removida."
@@ -488,9 +337,15 @@ fun AnimatedPersonalIcon(pending: Boolean) {
     val context = LocalContext.current
     val palette = FioTheme.palette
     val rev by PersonalIcon.revision.collectAsState()
-    val bitmap = remember(rev) { PersonalIcon.loadBitmap(context) } ?: return
+    val frames = remember(rev) {
+        if (BuildConfig.PERSONAL_ICONS) List(9) { i ->
+            val id = context.resources.getIdentifier("pose_$i", "drawable", context.packageName)
+            BitmapFactory.decodeResource(context.resources, id)
+        } else PersonalIcon.poses(context)
+    }
+    val bitmap = remember(rev) { frames?.firstOrNull() ?: PersonalIcon.loadBitmap(context) } ?: return
 
-    val frames = remember(rev) { PersonalIcon.poses(context) }
+
     val approved by PersonalIcon.approvedAt.collectAsState()
     var pose by remember(rev) { mutableStateOf(0) }
     LaunchedEffect(frames, pending, approved) {
@@ -511,6 +366,7 @@ fun AnimatedPersonalIcon(pending: Boolean) {
         }
     }
     val eyes = remember(rev) {
+        if (frames != null) return@remember null
         runCatching { File(context.filesDir, "eyes.txt").readText().trim().split(" ").map { it.toFloat() } }
             .getOrNull()?.takeIf { it.size == 4 && it.all { v -> v in 0f..1f } }
     }
@@ -533,12 +389,6 @@ fun AnimatedPersonalIcon(pending: Boolean) {
     val glowAlpha = remember { Animatable(0f) }
     val amberRing = Color(0xFFF59E0B)
     val amberBadge = Color(0xFFD97706)
-
-    LaunchedEffect(pending, rev) {
-        withContext(Dispatchers.IO) {
-            PersonalIcon.syncIfChanged(context, pending, rev)
-        }
-    }
 
     LaunchedEffect(pending, pose) {
         if (!android.animation.ValueAnimator.areAnimatorsEnabled()) {

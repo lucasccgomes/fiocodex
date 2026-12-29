@@ -251,7 +251,7 @@ class ApprovalService : Service() {
 
                 val previousSet = loadSeenPending(applicationContext)
                 val change = pendingChange(previousSet, pendingSet)
-                if (pendingSet.isEmpty() != previousSet.isEmpty()) br.com.fiocodex.app.ui.components.PersonalIcon.update(applicationContext, pendingSet.isNotEmpty())
+                if (pendingSet.isEmpty() != previousSet.isEmpty()) br.com.fiocodex.app.LauncherIcon.background(applicationContext, pendingSet.isNotEmpty())
                 saveSeenPending(applicationContext, pendingSet)
 
                 when (change) {
