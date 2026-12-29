@@ -30,6 +30,8 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -486,19 +488,19 @@ object AppUpdates {
     }
 }
 
+// A release event can arrive during a periodic check. Wait for its installer
+// state before checking again, without consuming a network retry.
+internal object UpdateQueue {
+    private val mutex = Mutex()
+    suspend fun <T> run(check: suspend () -> T): T = mutex.withLock { check() }
+}
+
 class AppUpdateWorker(
     appContext: Context,
     workerParams: WorkerParameters
 ) : CoroutineWorker(appContext, workerParams) {
 
-    companion object {
-        private val running = java.util.concurrent.atomic.AtomicBoolean()
-    }
-
-    override suspend fun doWork(): Result {
-        if (!running.compareAndSet(false, true)) return Result.retry()
-        return try { checkUpdate() } finally { running.set(false) }
-    }
+    override suspend fun doWork(): Result = UpdateQueue.run { checkUpdate() }
 
     // Success here is for the submission only. PackageInstaller reports the final result.
     private fun submitted() = Result.success(androidx.work.workDataOf("installation" to "submitted"))

@@ -1,11 +1,36 @@
 package br.com.fiocodex.app
 
 import br.com.fiocodex.app.update.AppUpdates
+import br.com.fiocodex.app.update.UpdateQueue
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runTest
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.Assert.*
 import org.junit.Test
 
 class AppUpdatesTest {
+    @Test fun overlappingChecksObserveThePreviousSubmission() = runTest {
+        val history = mutableListOf<String>()
+        val periodic = launch {
+            UpdateQueue.run {
+                history += "checking"
+                delay(100)
+                history += "submitted"
+            }
+        }
+        val release = launch { UpdateQueue.run { history += "recheck" } }
+        periodic.join()
+        release.join()
+        assertEquals(listOf("checking", "submitted", "recheck"), history)
+    }
+
+    @Test fun failedCheckReleasesTheQueue() = runTest {
+        val failed = runCatching { UpdateQueue.run<Unit> { error("offline") } }
+        assertTrue(failed.isFailure)
+        assertTrue(UpdateQueue.run { true })
+    }
+
     @Test fun privateReleaseMustMatchApkVersionAndLegacyMetadataIsSupported() {
         assertTrue(AppUpdates.matchesVersionCode(23, 23))
         assertTrue(AppUpdates.matchesVersionCode(-1, 23))

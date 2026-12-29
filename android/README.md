@@ -89,3 +89,5 @@ A validação da atualização deve distinguir detecção da versão, download, 
 O serviço de alertas consulta a versão ao conectar ou reconectar e trata o evento `update` separado das aprovações. O evento só aciona a consulta para uma versão mais nova. A origem continua sendo o servidor pareado. O APK precisa corresponder ao código da versão anunciado quando disponível, além das verificações de assinatura e integridade.
 
 O WorkManager mantém uma verificação de reserva com intervalo de uma hora, sujeita às restrições do Android. Após a substituição do pacote, o app agenda a verificação novamente e tenta restaurar os alertas se o usuário os deixou ativos. O Android pode exigir confirmação ou recusar a instalação. Não desative o Play Protect. A versão instalada e o instalador devem ser conferidos no aparelho.
+
+Desde a versão 0.2.13, verificações coincidentes aguardam a conclusão da consulta anterior e conferem a sessão de instalação antes de agir. A espera local não consome tentativas de rede.
