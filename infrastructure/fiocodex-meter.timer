@@ -1,0 +1,8 @@
+[Unit]
+Description=FioCodex - atualizar cotas no servidor
+[Timer]
+OnActiveSec=5
+OnUnitInactiveSec=60
+AccuracySec=5
+[Install]
+WantedBy=timers.target

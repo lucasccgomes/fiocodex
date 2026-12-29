@@ -110,7 +110,10 @@ data class ModelUsage(
     @SerialName("tokens_month") val tokensMonth: Long? = null,
     @SerialName("quota_percent") val quotaPercent: Double? = null,
     @SerialName("reset_at") val resetAt: String? = null,
-    val projects: List<ProjectUsage> = emptyList()
+    val projects: List<ProjectUsage> = emptyList(),
+    val provider: String? = null,
+    @SerialName("free_used") val freeUsed: Long? = null,
+    @SerialName("free_limit") val freeLimit: Long? = null
 )
 
 @Serializable

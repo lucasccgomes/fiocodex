@@ -50,7 +50,7 @@ O script infrastructure/codex_quota.py recebe o comando do Codex como argumentos
 python3 infrastructure/codex_quota.py codex | docker compose exec -T api python admin.py usage Codex
 ```
 
-Para quem usa o registro agregado do Antigravity, a consulta abaixo importa apenas data, chamadas e tokens do mês. A importação substitui o total por data e pode ser repetida. O OpenRouter aparece como total agregado da origem, sem rateio artificial entre modelos. O horário da fonte é local e o banco usa UTC, portanto as viradas de dia podem diferir.
+Para quem usa o registro agregado do Antigravity, a consulta abaixo importa apenas data, chamadas e tokens do mês. A importação substitui o total por data e pode ser repetida. O OpenRouter aparece como total agregado da origem, sem rateio artificial entre modelos. Os totais do PC seguem o dia de São Paulo.
 
 ```sh
 python3 infrastructure/router_totals.py /caminho/usage.sqlite3 | docker compose exec -T api python admin.py router-totals
@@ -77,3 +77,9 @@ As decisões aprovadas ficam na fila de execução, sem consumidor de publicaç�
 5. Desative o Wi-Fi do aparelho e confira a sincronização. Crie um pedido de teste sem informações privadas e verifique a chegada na categoria correta. Mantenha a fila pausada se quiser apenas testar a conexão.
 
 A sessão do Access e o vínculo do aparelho expiram separadamente. Ao renovar o login, atualize o item e confira o histórico antes de decidir novamente. Em caso de perda do aparelho, revogue o vínculo na API e encerre a sessão no Access.
+
+### Medição independente do computador
+
+Instale o CLI do Antigravity como `~/.local/lib/fiocodex-meter/agy` e autentique-o no servidor com `login --no-browser`. Coloque `infrastructure/server_meter.py` ao lado do executável. Guarde a chave em `~/.config/fiocodex-meter/openrouter.key` com permissão 0600, fora do Git. Copie as unidades fiocodex-meter de infrastructure para o systemd do usuário e ajuste o diretório do Compose. Ative o timer com `systemctl --user enable --now fiocodex-meter.timer`. Mantenha o timer do Codex. Desative o envio das cotas pelo computador para evitar que uma coleta sobrescreva a outra.
+
+A cada minuto o servidor consulta apenas o uso do Antigravity e o limite diário de modelos gratuitos do OpenRouter. A chave fica no servidor e a API recebe apenas valores agregados. O aplicativo agrupa os modelos do OpenRouter na tela de consumo sem duplicar a cota. As opções individuais continuam disponíveis em novas solicitações. Os totais de chamadas e tokens registrados no PC podem ser importados separadamente via router-totals. Nenhum token local é estimado a partir da cota da conta.

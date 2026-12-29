@@ -24,3 +24,5 @@ create table if not exists panel_quotas (
     reset_at timestamptz,
     updated_at timestamptz not null default now()
 );
+alter table panel_quotas add column if not exists free_used bigint;
+alter table panel_quotas add column if not exists free_limit bigint;

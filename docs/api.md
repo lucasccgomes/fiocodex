@@ -25,3 +25,7 @@ GET /v1/images/{sha256} exige sessão de aparelho pareado. Os bytes ficam no ban
 A integração opcional em `infrastructure/panel_snapshot.py` recebe do indicador local as janelas do Codex, de Claude e Gemini, o limite diário do OpenRouter e os totais locais de chamadas e tokens. No ciclo de atualização do indicador, chame `save(codex, groups, quota, counts)` com as janelas no formato `(nome, percentual usado, "dd/mm às HH:MM")`. Claude e Opus compartilham a mesma cota. A maior porcentagem usada entre as janelas representa cada conta.
 
 Execute o módulo local a cada minuto e encaminhe a saída por SSH para `docker compose exec -T api python -B panel.py` no servidor. Apenas números e datas agregados são transferidos. A leitura local expira após 100 segundos e a do servidor após três minutos. A medição própria do servidor volta a valer quando disponível. O dia dos totais do OpenRouter segue o horário de São Paulo. A cota da conta e os contadores locais têm abrangências diferentes. Contadores desconhecidos retornam null.
+
+### Consumo pelo servidor
+
+A coleta por servidor substitui o envio de cotas do painel. O campo provider identifica modelos associados ao OpenRouter. O cartão da conta recebe free_used e free_limit, respectivamente chamadas gratuitas consumidas e limite diário. São campos opcionais. A seleção de modelos continua usando a lista completa. Os totais locais são independentes dessas duas medidas.

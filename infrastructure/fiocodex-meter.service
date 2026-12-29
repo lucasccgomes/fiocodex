@@ -1,0 +1,9 @@
+[Unit]
+Description=FioCodex - cotas do Antigravity e OpenRouter
+[Service]
+Type=oneshot
+WorkingDirectory=%h/projetos/fiocodex
+LoadCredential=router:%h/.config/fiocodex-meter/openrouter.key
+UMask=0077
+TimeoutStartSec=75
+ExecStart=/bin/bash -o pipefail -c 'python3 -I %h/.local/lib/fiocodex-meter/server_meter.py | docker compose exec -T api python -B panel.py'

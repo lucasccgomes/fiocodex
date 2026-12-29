@@ -31,6 +31,8 @@ MODELS = [
     "Claude",
     "Opus",
     "OpenRouter",
+]
+ROUTER_MODELS = [
     "GLM 5.3",
     "Nemotron 3 Ultra",
     "INTELLECT-4",
@@ -43,6 +45,7 @@ MODELS = [
     "Nemotron Nano Omni",
     "Liquid LFM-3",
 ]
+MODELS.extend(ROUTER_MODELS)
 Name = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)
 ]
@@ -506,6 +509,9 @@ def usage(c):
         result.append(
             {
                 "name": m,
+                "provider": "OpenRouter" if m in ROUTER_MODELS else None,
+                "free_used": p.get("free_used"),
+                "free_limit": p.get("free_limit"),
                 "status": p.get("status", "unknown"),
                 "calls_today": total("daily"),
                 "calls_month": total("calls"),

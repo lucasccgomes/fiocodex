@@ -200,6 +200,20 @@ class TestAPI(unittest.TestCase):
             self.assertEqual(self.post("/v1/pause", {"paused": True}).status_code, 200)
             self.assertEqual(ws.receive_json(), {"type": "refresh"})
 
+    def test_server_meter(self):
+        from panel import Snapshot, update
+        from main import usage
+        with db() as c:
+            data = Snapshot(quotas={"OpenRouter": (7.5, None)},
+                            day="2026-01-01", account=(75, 1000))
+            update(c, data)
+            rows = usage(c)
+            router = next(m for m in rows if m["name"] == "OpenRouter")
+            self.assertEqual((router["free_used"], router["free_limit"]), (75, 1000))
+            self.assertEqual(sum(m["provider"] == "OpenRouter" for m in rows), 11)
+            self.assertIsNone(router["provider"])
+            c.rollback()
+
     def test_panel(self):
         from panel import Snapshot, update
         from main import usage

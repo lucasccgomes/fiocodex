@@ -27,6 +27,12 @@ import br.com.fiocodex.app.ui.components.StatusBadge
 import br.com.fiocodex.app.ui.state.FioCodexUiState
 import br.com.fiocodex.app.ui.theme.FioTheme
 
+internal fun consumptionGroups(models: List<ModelUsage>): Map<ModelUsage, List<ModelUsage>> {
+    val router = models.firstOrNull { it.name == "OpenRouter" }
+    val children = models.filter { router != null && it != router && it.provider == "OpenRouter" }
+    return models.filterNot { it in children }.associateWith { if (it == router) children else emptyList() }
+}
+
 @Composable
 fun AiConsumptionScreen(
     uiState: FioCodexUiState,
@@ -34,7 +40,8 @@ fun AiConsumptionScreen(
 ) {
     val p = FioTheme.palette
     var mode by remember { mutableStateOf("Hoje") }
-    val models = uiState.appState.models
+    val groups = consumptionGroups(uiState.appState.models)
+    val models = groups.keys.toList()
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -83,6 +90,7 @@ fun AiConsumptionScreen(
             items(models, key = { it.name }) { model ->
                 ModelUsageCard(
                     model = model,
+                    children = groups.getValue(model),
                     mode = mode,
                     onClick = if (model.acceptsRequest()) ({ onSelectModelForRequest(model.name) }) else null
                 )
@@ -94,6 +102,7 @@ fun AiConsumptionScreen(
 @Composable
 private fun ModelUsageCard(
     model: ModelUsage,
+    children: List<ModelUsage>,
     mode: String,
     onClick: (() -> Unit)?
 ) {
@@ -127,10 +136,21 @@ private fun ModelUsageCard(
             StatusBadge(label = stLabel, textColor = stCol, backgroundColor = stBg)
         }
 
+        if (children.isNotEmpty()) {
+            Text(
+                text = "Cota diária compartilhada por ${children.size} modelos",
+                color = p.text, fontSize = 12.sp, fontWeight = FontWeight.Bold
+            )
+            if (model.freeUsed != null && model.freeLimit != null) {
+                Text(text = "Conta hoje · ${model.freeUsed} de ${model.freeLimit} chamadas gratuitas",
+                    color = p.text, fontSize = 12.sp)
+            }
+            Text(text = children.joinToString(" · ") { it.name }, color = p.textSec, fontSize = 12.sp)
+        }
         when (mode) {
             "Hoje" -> {
                 Text(
-                    text = "Chamadas hoje: ${formatNullableCount(model.callsToday)} · Tokens hoje: ${formatNullableTokens(model.tokensToday)}",
+                    text = (if (children.isNotEmpty()) "No PC · " else "") + "Chamadas hoje: ${formatNullableCount(model.callsToday)} · Tokens hoje: ${formatNullableTokens(model.tokensToday)}",
                     color = p.textSec,
                     fontSize = 12.sp
                 )
@@ -143,7 +163,7 @@ private fun ModelUsageCard(
             }
             "Mês" -> {
                 Text(
-                    text = "Chamadas no mês: ${formatNullableCount(model.callsMonth)} · Tokens no mês: ${formatNullableTokens(model.tokensMonth)}",
+                    text = (if (children.isNotEmpty()) "No PC · " else "") + "Chamadas no mês: ${formatNullableCount(model.callsMonth)} · Tokens no mês: ${formatNullableTokens(model.tokensMonth)}",
                     color = p.textSec,
                     fontSize = 12.sp
                 )
@@ -186,4 +206,4 @@ fun formatNullableTokens(value: Long?): String {
 }
 
 fun formatNullablePercent(value: Double?): String =
-    value?.let { "${it.toInt()}%" } ?: "Não informada pela API"
+    value?.let { if (it > 0 && it < 1) "<1%" else "${it.toInt()}%" } ?: "Não informada pela API"

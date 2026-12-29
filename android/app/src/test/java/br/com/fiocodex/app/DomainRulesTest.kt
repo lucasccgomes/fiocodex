@@ -9,8 +9,22 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import br.com.fiocodex.app.data.ModelUsage
+import br.com.fiocodex.app.ui.screens.consumptionGroups
 
 class DomainRulesTest {
+    @Test fun routerSummaryRetainsIndividualChoicesWithoutDoubleCounting() {
+        val router = ModelUsage("OpenRouter", callsToday = 5)
+        val child = ModelUsage("Gemma", provider = "OpenRouter", callsToday = 3)
+        val other = ModelUsage("Independent")
+        val groups = consumptionGroups(listOf(child, router, other))
+        assertEquals(listOf(router, other), groups.keys.toList())
+        assertEquals(listOf(child), groups[router])
+        assertEquals(5L, groups.keys.first().callsToday)
+        assertEquals(listOf(child), consumptionGroups(listOf(child)).keys.toList())
+        assertEquals("<1%", formatNullablePercent(0.2))
+    }
+
 
     @Test
     fun onlyPendingItemsAcceptDecisions() {
