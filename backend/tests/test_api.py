@@ -242,6 +242,25 @@ class TestAPI(unittest.TestCase):
             request = dict(
                 op="reserve", ref=prefix + "mudanca", digest=result["digest"]
             )
+            import continuation
+
+            ready = dict(request, op="ready")
+            self.assertFalse(run(c, ready)["ready"])
+            c.execute("update config set paused=true")
+            self.assertIsNone(continuation.claim(c))
+            c.execute("update config set paused=false")
+            work = continuation.claim(c)
+            self.assertEqual(work["id"], ids[0])
+            self.assertEqual(work["messages"], [])
+            self.assertIsNone(continuation.claim(c))
+            continuation.finish(c, work["id"], work["version"], dict(body="Rascunho"))
+            self.assertTrue(run(c, ready)["ready"])
+            self.assertFalse(run(c, dict(ready, digest=second["digest"]))["ready"])
+            self.assertEqual(
+                run(c, dict(request, op="read"))["server_output"], "Rascunho"
+            )
+            self.assertTrue(run(c, dict(request, op="wake"))["ready"])
+            self.assertFalse(run(c, dict(request, op="wake"))["ready"])
             self.assertTrue(run(c, request)["reserved"])
             with self.assertRaises(ValueError):
                 run(c, request)

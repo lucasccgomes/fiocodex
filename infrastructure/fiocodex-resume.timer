@@ -1,0 +1,8 @@
+[Unit]
+Description=FioCodex - consultar aprovações após reconexão
+[Timer]
+OnActiveSec=10
+OnUnitInactiveSec=45
+AccuracySec=3
+[Install]
+WantedBy=timers.target

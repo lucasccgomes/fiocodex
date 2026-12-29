@@ -1,0 +1,7 @@
+[Unit]
+Description=FioCodex - iniciar o Codex local quando necessário
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+EnvironmentFile=%h/.config/fiocodex-resume.env
+ExecStart=/usr/bin/env ${FIO_CODEX} app-server daemon start

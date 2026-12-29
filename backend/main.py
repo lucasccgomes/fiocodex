@@ -522,6 +522,13 @@ def decide(id: UUID, data: Decision, s: Session):
             "insert into jobs(item_id,version,kind) values(%s,%s,%s)",
             (id, data.version, data.decision),
         )
+    if data.decision == "approve":
+        c.execute(
+            """insert into continuations(item_id,version)
+                     select item_id,%s from deliveries where item_id=%s
+                     and kind in ('approval','publication')""",
+            (data.version, id),
+        )
     log(c, status, id, data.version)
     return {"ok": True, "status": status}
 

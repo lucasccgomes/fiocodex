@@ -34,3 +34,10 @@ create table if not exists deliveries (
 create table if not exists delivery_settings (
  id integer primary key check(id=1), project text not null
 );
+create table if not exists continuations (
+ item_id uuid not null, version int not null,
+ started_at timestamptz, finished_at timestamptz, notified_at timestamptz,
+ output text,
+ primary key(item_id,version),
+ foreign key(item_id,version) references decisions(item_id,version)
+);

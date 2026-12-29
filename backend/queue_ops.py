@@ -29,6 +29,10 @@ def claim(c):
         ).fetchall()[::-1]
         c.execute("update jobs set status='running' where id=%s", (row["id"],))
         log(c, "draft_started", row["item_id"], row["version"])
+    if not row:
+        import continuation
+
+        return continuation.claim(c)
     return row
 
 
@@ -100,5 +104,11 @@ if __name__ == "__main__":
             job = claim(conn)
             conn.commit()
             print(json.dumps(job, default=str))
+        elif sys.argv[1] == "continue":
+            import continuation
+
+            continuation.finish(
+                conn, UUID(sys.argv[2]), int(sys.argv[3]), json.load(sys.stdin)
+            )
         elif sys.argv[1] == "finish":
             finish(conn, UUID(sys.argv[2]), json.load(sys.stdin))

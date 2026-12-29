@@ -96,3 +96,13 @@ Inicialize as categorias com `echo '{"op":"setup","project":"Diário de projetos
 ### Pedidos originados em chats
 
 O comando de operador em infrastructure/inbox.py aceita FIO_SCOPED=1 e usa CODEX_THREAD_ID do chat atual para separar referências. Use list para consultar pendências da conversa. O envio exige project, title, target e body. O tipo approval é privado e aceita imagens. O tipo publication exige consentimento público. Mantenha a referência estável durante ajustes e verifique a versão antes da reserva. O agrupamento por conversa evita confundir referências e não substitui o controle de acesso do operador SSH. A consulta não acorda chats inativos.
+
+### Retomada após aprovação
+
+Para pedidos globais enviados em modo FIO_SCOPED, o cliente guarda localmente a referência, o ID da conversa e o digest em ~/.local/state/fiocodex/resume. O servidor recebe a referência com prefixo derivado do ID. Ele não recebe o histórico da conversa. Não copie o diretório de sessões para o servidor.
+
+Depois da aprovação, o serviço de rascunhos pode adiantar texto e análise com título, categoria, destino e texto aprovado. O resultado aparece nas mensagens do item e em server_output na leitura autorizada. Essa etapa não dispõe de ferramentas, arquivos locais ou execução externa. Ela não consome a reserva da ação. A fila não altera as entregas com agendamento próprio.
+
+No Linux, instale inbox.py e resume.py em ~/.local/lib/fiocodex-inbox. O serviço usa Python 3.11 ou superior, websockets e o socket Unix do Codex App Server. Configure FIO_HOST e FIO_CODEX (caminho do executável) em ~/.config/fiocodex-resume.env. Instale fiocodex-resume.timer, fiocodex-resume.service e fiocodex-local-daemon.service no systemd do usuário. Ative o timer de retomada. A sessão do usuário, o SSH e a conta do Codex precisam estar disponíveis.
+
+O timer consulta a fila a cada 45 segundos e aguarda a conclusão do turno anterior. Chats interrompidos ou arquivados não são retomados. Uma entrega já reservada, cancelada, vencida ou invalidada fica bloqueada. Se o processamento remoto travar, o cliente pode assumir a etapa local depois de seis minutos de processamento ou oito minutos de espera. A marca de retomada antecede o envio ao chat. Em caso de desconexão nesse intervalo, confira o chat e os eventos antes de intervir. Uma tentativa incerta nunca é reenviada automaticamente. A reserva da ação continua separada da retomada.

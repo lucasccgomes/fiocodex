@@ -1,0 +1,8 @@
+[Unit]
+Description=FioCodex - retomar decisões no chat de origem
+[Service]
+Type=oneshot
+UMask=0077
+TimeoutStartSec=300
+EnvironmentFile=%h/.config/fiocodex-resume.env
+ExecStart=/usr/bin/python3 -I %h/.local/lib/fiocodex-inbox/resume.py

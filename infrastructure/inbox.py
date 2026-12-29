@@ -12,6 +12,22 @@ import subprocess
 import sys
 
 
+PENDING = Path.home() / ".local/state/fiocodex/resume"
+
+
+def register(ref, digest):
+    if not re.fullmatch("[a-f0-9]{64}", digest):
+        raise ValueError("Digest inválido")
+    PENDING.mkdir(mode=0o700, parents=True, exist_ok=True)
+    entry = dict(
+        ref=ref, digest=digest, thread=str(UUID(os.environ["CODEX_THREAD_ID"]))
+    )
+    tmp = PENDING / (digest + "." + str(os.getpid()) + ".tmp")
+    with tmp.open("x") as f:
+        json.dump(entry, f)
+    tmp.replace(PENDING / (digest + ".json"))
+
+
 def exchange(data):
     response = subprocess.run(
         [
@@ -85,6 +101,8 @@ def main():
                 raise ValueError("Imagem inválida")
             data["images"].append(base64.b64encode(path.read_bytes()).decode())
     result = exchange(data)
+    if scoped and a.op == "send" and result.get("status") == "pending":
+        register(data["ref"], result["digest"])
     if a.op == "read" and "images" in result:
         folder = Path.home() / ".local/state/fiocodex" / a.digest
         folder.mkdir(parents=True, exist_ok=True)

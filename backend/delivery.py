@@ -161,6 +161,10 @@ def run(c, data):
     ref = data["ref"]
     if not re.fullmatch(r"[a-zA-Z0-9._-]{1,100}", ref):
         raise ValueError("Referência inválida")
+    if op in ("ready", "wake"):
+        import continuation
+
+        return continuation.ready(c, data)
     r = lookup(c, ref)
     if op == "send":
         send(c, ref, data, r)
@@ -236,6 +240,12 @@ def run(c, data):
         or c.execute("select paused from config for share").fetchone()["paused"]
     ):
         raise ValueError("Ação bloqueada")
+    if op == "read" and r["kind"] in ("approval", "publication"):
+        extra = c.execute(
+            "select output from continuations where item_id=%s and version=%s",
+            (r["id"], r["version"]),
+        ).fetchone()
+        result["server_output"] = extra["output"] if extra else None
     result["content"] = r["content"]
     result["images"] = [
         base64.b64encode(verified_image(c, x[11:])).decode()
