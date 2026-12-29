@@ -1,0 +1,11 @@
+[Unit]
+Description=FioCodex private Android build and paired delivery
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/.local/share/fiocodex-build
+ExecStart=/bin/bash ops/build.sh
+UMask=0077
+TimeoutStartSec=30min
+Nice=10
