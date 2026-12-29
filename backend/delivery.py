@@ -9,6 +9,8 @@ import sys
 from main import Item, Proposal, create, db, log, propose, store_image, verified_image
 
 CHANNELS = {
+    "approval": ("Aprovações", None, "review", None),
+    "publication": ("Aprovações", None, "publish", None),
     "daily": ("LinkedIn", "Dia a Dia", "publish", "LinkedIn · Perfil pessoal público"),
     "project": ("LinkedIn", None, "publish", "LinkedIn · Perfil pessoal público"),
     "profile": ("LinkedIn", "Perfil", "plan", "Alterar seção Sobre do LinkedIn"),
@@ -24,7 +26,9 @@ def setup(c, project="Diário de projetos"):
         "insert into delivery_settings values(1,%s) on conflict(id) do update set project=excluded.project",
         (project,),
     )
-    pairs = [("Conversas", "Codex")] + [v[:2] for v in CHANNELS.values()]
+    pairs = [("Conversas", "Codex")] + [
+        v[:2] for v in CHANNELS.values() if v[0] != "Aprovações"
+    ]
     for category, sub in pairs:
         for parent, name in [("", category), (category, sub or project)]:
             c.execute(
@@ -50,7 +54,7 @@ def expire(c):
 
 def lookup(c, ref):
     return c.execute(
-        """select i.id,i.version,i.status,i.title,v.content,v.digest,
+        """select i.id,i.version,i.status,i.title,i.subcategory,v.content,v.digest,
         d.kind,d.starts,d.expires,d.reserved_at,d.result, a.payload, dev.revoked,
         d.starts<=now() and now()<d.expires as in_window
         from deliveries d join items i on i.id=d.item_id
@@ -65,7 +69,19 @@ def lookup(c, ref):
 def send(c, ref, data, row):
     kind = data["kind"]
     cat, sub, action, target = CHANNELS[kind]
-    if sub is None:
+    if kind in ("approval", "publication"):
+        sub = data["project"].strip()
+        target = data["target"].strip()
+        if not re.fullmatch(r"FC-[a-f0-9]{20}-[A-Za-z0-9_-]{1,55}", ref):
+            raise ValueError("Referência de conversa inválida")
+        if row and (sub != row["subcategory"] or data["title"] != row["title"]):
+            raise ValueError("Outra solicitação")
+        for parent, name in [("", cat), (cat, sub)]:
+            c.execute(
+                "insert into categories(parent,name) values(%s,%s) on conflict do nothing",
+                (parent, name),
+            )
+    elif sub is None:
         sub = c.execute("select project from delivery_settings where id=1").fetchone()[
             "project"
         ]
@@ -105,7 +121,7 @@ def send(c, ref, data, row):
             (ref, i, kind, start, end),
         )
     images = data.get("images", [])
-    if len(images) > 10 or (images and action != "publish"):
+    if len(images) > 10 or (images and action not in ("publish", "review")):
         raise ValueError("Anexos inválidos")
     refs = [store_image(c, base64.b64decode(x, validate=True)) for x in images]
     if action == "publish" and len(data["body"]) > 3000:
@@ -122,6 +138,19 @@ def run(c, data):
         setup(c, data.get("project", "Diário de projetos"))
         return {"ok": True}
     expire(c)
+    if op == "thread":
+        prefix = data["prefix"]
+        if not re.fullmatch(r"FC-[a-f0-9]{20}-", prefix):
+            raise ValueError("Origem inválida")
+        return c.execute(
+            """select substr(d.ref,25) as ref,i.title,i.status,i.version,v.digest,d.expires
+            from deliveries d join items i on i.id=d.item_id
+            join versions v on v.item_id=i.id and v.version=i.version
+            where d.kind in ('approval','publication') and starts_with(d.ref,%s)
+            and i.status in ('pending','changes','approved','uncertain')
+            order by i.updated_at desc""",
+            (prefix,),
+        ).fetchall()
     if op == "list":
         return c.execute(
             """select d.ref,d.kind,i.status,i.version,d.expires,d.reserved_at

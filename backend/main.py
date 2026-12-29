@@ -52,7 +52,9 @@ Name = Annotated[
 Body = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=32000)
 ]
-Action = Literal["plan", "edit", "commit", "push", "pr", "deploy", "publish", "chat"]
+Action = Literal[
+    "review", "plan", "edit", "commit", "push", "pr", "deploy", "publish", "chat"
+]
 
 
 class Form(BaseModel):

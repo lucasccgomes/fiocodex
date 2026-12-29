@@ -5,6 +5,8 @@ import base64
 import hashlib
 import json
 import os
+import re
+from uuid import UUID
 from pathlib import Path
 import subprocess
 import sys
@@ -32,21 +34,40 @@ def exchange(data):
     return json.loads(response.stdout)
 
 
+def thread_prefix():
+    thread = str(UUID(os.environ["CODEX_THREAD_ID"]))
+    return "FC-" + hashlib.sha256(thread.encode()).hexdigest()[:20] + "-"
+
+
 def main():
     os.umask(0o077)
     p = argparse.ArgumentParser()
     p.add_argument(
         "op", choices=["status", "send", "read", "reserve", "complete", "list"]
     )
-    p.add_argument("ref")
+    p.add_argument("ref", nargs="?")
     p.add_argument("digest", nargs="?")
     p.add_argument("--result")
     a = p.parse_args()
     data = vars(a)
-    if a.op == "list":
+    scoped = os.environ.get("FIO_SCOPED") == "1"
+    if scoped:
+        prefix = thread_prefix()
+        if a.op == "list":
+            data.update(op="thread", prefix=prefix)
+        else:
+            if not a.ref or not re.fullmatch(r"[A-Za-z0-9_-]{1,55}", a.ref):
+                p.error("Use uma referência curta e estável.")
+            data["ref"] = prefix + a.ref
+    elif a.op == "list":
         data["kind"] = a.ref
     if a.op == "send":
         doc = json.load(sys.stdin)
+        if scoped:
+            doc.setdefault("kind", "approval")
+            if doc["kind"] not in ("approval", "publication"):
+                p.error("Tipo inválido para o chat")
+            data.update(project=doc["project"], target=doc["target"])
         data.update(
             kind=doc["kind"],
             title=doc["title"],

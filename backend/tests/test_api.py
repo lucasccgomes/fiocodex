@@ -195,6 +195,57 @@ class TestAPI(unittest.TestCase):
         url = "/v1/items/" + result["id"] + "/decision"
         self.assertEqual(self.post(url, payload).status_code, 409)
 
+    def test_approval_per_thread(self):
+        from delivery import run
+
+        prefix = "FC-" + uuid4().hex[:20] + "-"
+        other = "FC-" + uuid4().hex[:20] + "-"
+        with db() as c:
+            c.execute("update config set paused=false")
+            data = dict(
+                op="send",
+                kind="approval",
+                title="Revisar mudança",
+                project="Exemplo",
+                target="Ambiente de teste",
+                body="Aplicar uma alteração",
+            )
+            result = run(c, dict(data, ref=prefix + "mudanca"))
+            second = run(c, dict(data, ref=other + "mudanca", kind="publication"))
+            self.assertNotEqual(result["digest"], second["digest"])
+            rows = run(c, dict(op="thread", prefix=prefix))
+            self.assertEqual([r["ref"] for r in rows], ["mudanca"])
+            self.assertEqual(rows[0]["digest"], result["digest"])
+            ids = [
+                c.execute(
+                    "select item_id from deliveries where ref=%s", (ref + "mudanca",)
+                ).fetchone()["item_id"]
+                for ref in [prefix, other]
+            ]
+        for ix, expected in enumerate([200, 403]):
+            response = self.post(
+                f"/v1/items/{ids[ix]}/decision",
+                dict(
+                    self.data,
+                    request_id=str(uuid4()),
+                    public_consent=False,
+                    digest=[result, second][ix]["digest"],
+                ),
+            )
+            self.assertEqual(response.status_code, expected)
+        with db() as c:
+            with self.assertRaises(ValueError):
+                run(
+                    c,
+                    dict(op="reserve", ref=other + "mudanca", digest=result["digest"]),
+                )
+            request = dict(
+                op="reserve", ref=prefix + "mudanca", digest=result["digest"]
+            )
+            self.assertTrue(run(c, request)["reserved"])
+            with self.assertRaises(ValueError):
+                run(c, request)
+
     def test_delivery(self):
         from delivery import run, setup
 

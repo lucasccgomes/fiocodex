@@ -170,7 +170,7 @@ fun EditorialReviewScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 FioButton(
-                    text = if (item.isPublishAction) {
+                    text = if (item.isPublishAction || item.action == "review") {
                         "Aprovar versão exata ${item.versionLabel}"
                     } else {
                         "Aprovar ${item.action.uppercase()} (${item.versionLabel})"
@@ -291,7 +291,7 @@ fun DecisionReceiptScreen(
             }
         }
 
-        if (item.isPublishAction) {
+        if (item.isPublishAction || item.action == "review") {
             item {
                 PostPreviewCard(item = item, locked = !isRejected)
             }

@@ -68,7 +68,8 @@ fun PostPreviewCard(
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "${item.category} › ${item.subcategory.ifBlank { "Geral" }} · Visibilidade: Público",
+                    text = "${item.category} › ${item.subcategory.ifBlank { "Geral" }}" +
+                        if (item.isPublishAction) " · Visibilidade: Público" else " · Revisão privada",
                     color = p.textSec,
                     fontSize = 11.sp
                 )
@@ -174,7 +175,7 @@ fun PostPreviewCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Gostei · Comentar · Compartilhar",
+                text = if (item.isPublishAction) "Gostei · Comentar · Compartilhar" else "Aprovação única",
                 color = p.textTri,
                 fontSize = 11.sp
             )
