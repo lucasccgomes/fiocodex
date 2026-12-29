@@ -71,7 +71,7 @@ fun HomeScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.Center
                 ) {
-                    br.com.fiocodex.app.ui.components.AnimatedPersonalIcon(pendingAll.isNotEmpty())
+                    br.com.fiocodex.app.ui.components.NeuralMascot(pendingAll.isNotEmpty())
                 }
                 Surface(
                     modifier = Modifier

@@ -343,7 +343,15 @@ fun AnimatedPersonalIcon(pending: Boolean) {
             BitmapFactory.decodeResource(context.resources, id)
         } else PersonalIcon.poses(context)
     }
-    val bitmap = remember(rev) { frames?.firstOrNull() ?: PersonalIcon.loadBitmap(context) } ?: return
+    val bitmap = remember(rev) { frames?.firstOrNull() ?: PersonalIcon.loadBitmap(context) }
+    if (bitmap == null) {
+        Image(
+            painter = androidx.compose.ui.res.painterResource(br.com.fiocodex.app.R.drawable.ic_launcher),
+            contentDescription = "FioCodex",
+            modifier = Modifier.size(64.dp).clip(CircleShape)
+        )
+        return
+    }
 
 
     val approved by PersonalIcon.approvedAt.collectAsState()

@@ -1,5 +1,13 @@
 package br.com.fiocodex.app.ui.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -172,12 +180,16 @@ fun FioBottomBar(
         ) {
             BottomTab.entries.forEach { tab ->
                 val active = tab == currentTab
+                val lift = animateFloatAsState(if (active) 1f else 0f,
+                    spring(dampingRatio = .64f, stiffness = 520f), label = "Aba ativa")
+                val tint = animateColorAsState(if (active) p.primarySoft else Color.Transparent,
+                    tween(210), label = "Fundo da aba")
                 Column(
                     modifier = Modifier
                         .weight(1f)
                         .defaultMinSize(minHeight = 48.dp)
                         .clip(RoundedCornerShape(10.dp))
-                        .background(if (active) p.primarySoft else Color.Transparent)
+                        .background(tint.value)
                         .selectable(
                             selected = active,
                             onClick = { onSelect(tab) },
@@ -191,7 +203,11 @@ fun FioBottomBar(
                         imageVector = tab.icon,
                         contentDescription = null,
                         tint = if (active) p.primary else p.textSec,
-                        modifier = Modifier.size(19.dp)
+                        modifier = Modifier.size(19.dp).graphicsLayer {
+                            translationY = -1.5.dp.toPx() * lift.value
+                            scaleX = 1f + .13f * lift.value
+                            scaleY = scaleX
+                        }
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
@@ -300,10 +316,18 @@ fun FioButton(
         else -> Triple(p.subtle, p.textSec, null)
     }
 
+    val touches = remember { MutableInteractionSource() }
+    val pressed = touches.collectIsPressedAsState()
+    val compression = animateFloatAsState(if (pressed.value) .965f else 1f,
+        spring(dampingRatio = .76f, stiffness = 950f), label = "Toque")
     Button(
+        interactionSource = touches,
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.defaultMinSize(minHeight = 48.dp),
+        modifier = modifier.defaultMinSize(minHeight = 48.dp).graphicsLayer {
+            scaleX = compression.value
+            scaleY = scaleX
+        },
         shape = RoundedCornerShape(10.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = bg,

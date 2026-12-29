@@ -10,6 +10,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -302,7 +304,8 @@ fun FioCodexApp(
                     targetState = currentRoute,
                     transitionSpec = {
                         if (ValueAnimator.areAnimatorsEnabled()) {
-                            fadeIn(animationSpec = tween(160)) togetherWith fadeOut(animationSpec = tween(120))
+                            (fadeIn(tween(185)) + slideInVertically(tween(245)) { it / 36 }) togetherWith
+                                (fadeOut(tween(120)) + scaleOut(tween(150), targetScale = .986f))
                         } else {
                             EnterTransition.None togetherWith ExitTransition.None
                         }

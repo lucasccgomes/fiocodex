@@ -44,9 +44,9 @@ fun ServerScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                MetricTile("CPU", srv.cpuPercent?.let { "${it.toInt()}%" } ?: "—", p.ok, Modifier.weight(1f))
-                MetricTile("RAM", srv.ramPercent?.let { "${it.toInt()}%" } ?: "—", p.primary, Modifier.weight(1f))
-                MetricTile("DISCO", srv.diskPercent?.let { "${it.toInt()}%" } ?: "—", p.warn, Modifier.weight(1f))
+                MetricTile("CPU", srv.cpuPercent, p.ok, Modifier.weight(1f))
+                MetricTile("RAM", srv.ramPercent, p.primary, Modifier.weight(1f))
+                MetricTile("DISCO", srv.diskPercent, p.warn, Modifier.weight(1f))
             }
         }
 
@@ -152,7 +152,7 @@ fun ServerScreen(
 @Composable
 private fun MetricTile(
     label: String,
-    value: String,
+    value: Double?,
     color: androidx.compose.ui.graphics.Color,
     modifier: Modifier
 ) {
@@ -163,7 +163,8 @@ private fun MetricTile(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(label, color = p.textSec, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
-            Text(value, color = color, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Text(value?.let { "${it.toInt()}%" } ?: "—", color = color, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            br.com.fiocodex.app.ui.components.SignalMeter(value, color)
         }
     }
 }

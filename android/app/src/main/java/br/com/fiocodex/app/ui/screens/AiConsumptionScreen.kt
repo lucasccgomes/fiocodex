@@ -147,6 +147,9 @@ private fun ModelUsageCard(
             }
             Text(text = children.joinToString(" · ") { it.name }, color = p.textSec, fontSize = 12.sp)
         }
+        if (mode == "Hoje" || mode == "Mês") {
+            br.com.fiocodex.app.ui.components.SignalMeter(model.quotaPercent, stCol)
+        }
         when (mode) {
             "Hoje" -> {
                 Text(
