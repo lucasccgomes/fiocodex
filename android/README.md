@@ -56,13 +56,21 @@ Abra o app pareado e permita notificações. O serviço usa uma conexão WebSock
 
 Remover a tarefa dos recentes mantém o serviço no Android compatível. Forçar parada, reiniciar o aparelho, perder a sessão do Cloudflare ou restrições de bateria podem interromper a entrega. Reabra o aplicativo e renove o login quando solicitado. O sistema pode atrasar alertas durante o repouso profundo. O serviço usa rede e bateria e não depende de Firebase.
 
-## Mascote pessoal
+## Ícone nativo e mascote
 
-Em **Alertas & Tema**, escolha uma foto e toque em **Adicionar ícone animado**. Confirme o widget de uma célula na tela inicial. O toque abre o FioCodex. O widget usa um ViewFlipper do Android. O launcher decide quando reproduzir a animação. O botão **Fixar atalho** cria uma alternativa estática com indicador de pendência. O ícone da gaveta de aplicativos continua sendo o padrão.
+A edição pública usa a marca do projeto. A foto selecionada em Alertas & Tema é usada somente dentro do app. O widget e o atalho personalizado foram removidos na versão 0.2.5.
 
-A imagem é processada no dispositivo e o launcher recebe a versão visual necessária para mostrar o widget ou o atalho. Para preservar a privacidade, use uma foto que possa aparecer na tela inicial. Ao remover a foto, remova também os atalhos que o launcher eventualmente mantiver em cache.
+Para a edição pessoal use Android 13 ou superior, uma grade PNG quadrada de 3×3 expressões e uma pasta privada fora do repositório. Defina GRADLE e ANDROID_HOME e execute a partir da raiz do projeto com o código revisado já commitado.
 
-Para usar nove expressões, coloque uma grade PNG quadrada 3×3 (até 8 MiB) em Android/data/br.com.fiocodex.app/files/poses.png e reinicie o app. Use a ordem normal, piscada, curiosidade, alegria, atenção, sono, surpresa, lambida e aceno. A grade substitui a foto anterior. Uma nova foto simples ou a remoção do mascote apaga a grade.
+```sh
+infrastructure/personal-android.sh /caminho/grade.png /caminho/privado
+```
+
+A ordem das poses é normal, piscada, curiosidade, celebração, atenção, sono, surpresa, lambida e aceno. O processo gera uma cópia isolada a partir de HEAD e usa a assinatura do piloto. O APK pessoal contém os desenhos e deve permanecer privado. O atualizador da edição pessoal rejeita pacotes sem os ícones nativos. Para cada versão futura, gere também o APK pessoal. O arquivo público sozinho não preserva os desenhos.
+
+O launcher exibe uma expressão por vez. A aprovação confirmada gera uma celebração de um minuto. Nos demais casos a prioridade é pausa das automações, ação sensível ou incerta, pendência comum e fila livre. A sincronização completa ocorre quando o aplicativo recebe o estado da fila. Em segundo plano os alertas sinalizam entrada ou saída de pendências. A demonstração em Alertas & Tema percorre cinco estados fictícios e retorna ao estado real, sem enviar decisões. A posição na tela inicial depende do launcher.
+
+O [design do ícone nativo](../design/icone-android.js) substitui a especificação anterior do widget. O script usa nove referências locais de imagem, sem incluir a arte pessoal.
 
 ## Verificação de qualidade
 
@@ -72,6 +80,6 @@ No servidor do piloto, somente o Codex processa rascunhos automaticamente. A fil
 
 ## Auditoria visual
 
-A entrega em [design/auditoria-visual.js](../design/auditoria-visual.js) cria uma página separada com cinco quadros por tema. O script é uma referência editável e não confirma a sincronização na nuvem. Verifique o contraste de barras, a troca de tema, a restauração de rotas e o widget com animações reduzidas. A revisão de navegação no piloto cobre 19 rotas e as duas etapas de Git.
+A entrega em [design/auditoria-visual.js](../design/auditoria-visual.js) cria uma página separada com cinco quadros por tema. O script é uma referência editável e não confirma a sincronização na nuvem. Verifique o contraste de barras, a troca de tema, a restauração de rotas e a mascote com animações reduzidas. A revisão de navegação no piloto cobre 19 rotas e as duas etapas de Git.
 
 A validação da atualização deve distinguir detecção da versão, download, envio ao instalador e instalação confirmada pelo número de versão. Uma instalação por USB não comprova atualização automática. O Android pode exigir a verificação do desenvolvedor mesmo com assinatura válida.

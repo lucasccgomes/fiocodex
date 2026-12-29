@@ -1,5 +1,9 @@
 # Histórico
 
+## 0.2.5 piloto
+
+- Ícone nativo com cinco estados na compilação pessoal para Android 13 ou superior, nove expressões dentro do app e demonstração local. Removidos o widget e o atalho personalizado.
+
 ## 0.2.4 piloto
 
 - Temas com melhor contraste, barras do sistema sincronizadas e navegação restaurada com sessão ativa.
