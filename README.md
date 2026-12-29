@@ -2,6 +2,10 @@
 
 Aplicativo pessoal Android para organizar solicitações por projeto, revisar publicações e autorizar uma ação por vez. Em desenvolvimento, sem lançamento de produção.
 
+## Tarefas
+
+Na tela inicial, abra a [agenda](docs/tarefas.md) para acompanhar horários, aprovações e resultados.
+
 ## Design v0.1
 
 O [design do Gemini](design/v01.js) reúne 37 telas por tema. Os dois temas foram importados e auditados pelo Codex. O fluxo de revisão separa Syncra Web, Dia a Dia e tarefas técnicas. O painel de consumo diferencia indisponibilidade de cota e ausência de dados.

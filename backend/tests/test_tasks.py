@@ -1,0 +1,81 @@
+import unittest
+from tasks import project
+
+
+class AgendaTest(unittest.TestCase):
+    def test_execution_does_not_follow_approval(self):
+        t = dict(
+            at=1000, expires=2800, publication=True, approval="possible", name="post"
+        )
+        d = dict(
+            item_id="1", status="approved", result=None, reserved_at=None, title="post"
+        )
+
+        def state(now, offline=False):
+            return project(t, d, now, offline, False)["state"]
+
+        self.assertEqual(state(900), "scheduled")
+        self.assertEqual(state(1100, True), "waiting")
+        self.assertEqual(state(2900), "expired")
+        d["status"] = "pending"
+        self.assertEqual(state(1100), "skipped")
+        d.update(status="approved", reserved_at=1010)
+        self.assertEqual(state(2900), "uncertain")
+        d["result"] = "confirmed"
+        self.assertEqual(state(2900, True), "completed")
+
+    def test_non_publication(self):
+        t = dict(at=100, expires=2000, approval="possible", name="task")
+
+        def state():
+            return project(t, None, 200, False, False)["state"]
+
+        self.assertEqual(state(), "due")
+        t["running"] = 120
+        self.assertEqual(state(), "running")
+        t["failed"] = True
+        self.assertEqual(state(), "failed")
+        del t["failed"]
+        t["done"] = True
+        self.assertEqual(state(), "completed")
+
+    def test_merge(self):
+        import tempfile, json, time
+        from pathlib import Path
+        from unittest.mock import patch
+        import tasks
+
+        now = int(time.time())
+
+        class DB:
+            def execute(self, *args):
+                return [
+                    dict(
+                        at=now + 3600,
+                        item_id="one",
+                        status="approved",
+                        result=None,
+                        reserved_at=None,
+                        title="Example",
+                    )
+                ]
+
+        with tempfile.TemporaryDirectory() as root, patch.object(
+            tasks, "FILE", Path(root) / "tasks.json"
+        ):
+            self.assertFalse(tasks.agenda(DB(), False)["scheduleOnline"])
+            posts = [
+                dict(
+                    name="Post",
+                    at=now + i * 3600,
+                    expires=now + i * 3600 + 1800,
+                    publication=True,
+                    approval="possible",
+                )
+                for i in (1, 2)
+            ]
+            tasks.FILE.write_text(json.dumps(dict(tasks=posts, beat=now, updated=now)))
+            rows = tasks.agenda(DB(), False)["tasks"]
+            self.assertEqual([r["approval"] for r in rows], ["approved", "required"])
+            self.assertEqual([r["state"] for r in rows], ["scheduled", "scheduled"])
+            self.assertEqual(rows[0]["itemId"], "one")

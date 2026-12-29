@@ -12,6 +12,7 @@ class NavigationRouteTest {
     fun roundTripsAllRoutesThroughSerialization() {
         val routes = listOf(
             FioCodexRoute.Home,
+            FioCodexRoute.Tasks,
             FioCodexRoute.History,
             FioCodexRoute.Categories,
             FioCodexRoute.NewRequest("LinkedIn", "Syncra Web", "Codex"),

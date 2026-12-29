@@ -4,6 +4,7 @@ import br.com.fiocodex.app.ui.components.BottomTab
 
 sealed interface FioCodexRoute {
     data object Home : FioCodexRoute
+    data object Tasks : FioCodexRoute
     data object History : FioCodexRoute
     data object Categories : FioCodexRoute
     data class NewRequest(val initialCategory: String = "LinkedIn", val initialSubcategory: String = "Syncra Web", val initialModel: String? = null) : FioCodexRoute
@@ -28,7 +29,7 @@ sealed interface FioCodexRoute {
     data object Devices : FioCodexRoute
 
     fun bottomTabOrNull(): BottomTab? = when (this) {
-        Home, History, Categories, AlertsSettings -> BottomTab.HOME
+        Home, Tasks, History, Categories, AlertsSettings -> BottomTab.HOME
         LinkedInHub, is LinkedInSubcategory -> BottomTab.LINKEDIN
         ProjectsHub, is ProjectDetail -> BottomTab.PROJECTS
         AiConsumption -> BottomTab.AIS
@@ -38,6 +39,7 @@ sealed interface FioCodexRoute {
 
     fun serialize(): String = when (this) {
         Home -> "home"
+        Tasks -> "tasks"
         History -> "history"
         Categories -> "categories"
         is NewRequest -> listOf("new_request", encodePart(initialCategory), encodePart(initialSubcategory), encodePart(initialModel.orEmpty())).joinToString("|")
@@ -69,6 +71,7 @@ sealed interface FioCodexRoute {
             val parts = raw.split("|")
             return when (parts.firstOrNull()) {
                 "home" -> Home
+                "tasks" -> Tasks
                 "history" -> History
                 "categories" -> Categories
                 "new_request" -> NewRequest(

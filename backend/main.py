@@ -5,6 +5,7 @@ import secrets
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
+from tasks import agenda
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -615,6 +616,7 @@ def state(s: Session):
         item.update(item.pop("content"))
     return {
         "items": items,
+        **agenda(c, c.execute("select paused from config").fetchone()["paused"]),
         "categories": c.execute(
             "select * from categories order by parent,name"
         ).fetchall(),

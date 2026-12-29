@@ -28,7 +28,21 @@ data class PairResponse(
 )
 
 @Serializable
+data class ScheduledTask(
+    val at: Long,
+    val deadline: Long,
+    val title: String,
+    val state: String,
+    val approval: String,
+    val reason: String = "",
+    val itemId: String? = null
+)
+
+@Serializable
 data class AppStateResponse(
+    val tasks: List<ScheduledTask> = emptyList(),
+    val scheduleOnline: Boolean = false,
+    val linuxOffline: Boolean = false,
     val items: List<WorkItem> = emptyList(),
     val categories: List<CategoryItem> = emptyList(),
     val devices: List<DeviceItem> = emptyList(),

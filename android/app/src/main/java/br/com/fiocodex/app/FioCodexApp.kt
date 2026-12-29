@@ -209,6 +209,7 @@ fun FioCodexApp(
                 else if (uiState.appState.server.paused) Triple("Pausado", p.warn, p.warnBg)
                 else Triple("Codex ativo", p.ok, p.okBg)
             )
+            FioCodexRoute.Tasks -> Triple("Tarefas", "Agenda", Triple("Brasília", p.primary, p.primarySoft))
             FioCodexRoute.History -> Triple("Busca & Histórico", "Central", Triple("Auditoria", p.primary, p.primarySoft))
             FioCodexRoute.Categories -> Triple("Categorias", "Organização", Triple("${uiState.appState.categories.count { !it.archived }} ativas", p.primary, p.primarySoft))
             is FioCodexRoute.NewRequest -> Triple("Nova demanda", "Criar", Triple("Fila", p.primary, p.primarySoft))
@@ -311,6 +312,7 @@ fun FioCodexApp(
                 when (activeRoute) {
                     FioCodexRoute.Home -> HomeScreen(
                         uiState = uiState,
+                        onOpenTasks = { navigate(FioCodexRoute.Tasks) },
                         onOpenSearch = { navigate(FioCodexRoute.History) },
                         onOpenLinkedIn = { replaceRoot(FioCodexRoute.LinkedInHub) },
                         onOpenGitGates = { navigate(FioCodexRoute.GitGates(null, false)) },
@@ -322,6 +324,9 @@ fun FioCodexApp(
                         onRefresh = { viewModel.refreshState() }
                     )
 
+                    FioCodexRoute.Tasks -> br.com.fiocodex.app.ui.screens.TasksScreen(
+                        uiState, ::openItemSmart, { viewModel.refreshState() }
+                    )
                     FioCodexRoute.History -> HistoryScreen(
                         uiState = uiState,
                         onOpenItem = ::openItemSmart

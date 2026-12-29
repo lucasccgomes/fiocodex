@@ -41,6 +41,7 @@ import br.com.fiocodex.app.ui.theme.FioTheme
 @Composable
 fun HomeScreen(
     uiState: FioCodexUiState,
+    onOpenTasks: () -> Unit,
     onOpenSearch: () -> Unit,
     onOpenLinkedIn: () -> Unit,
     onOpenGitGates: () -> Unit,
@@ -104,6 +105,8 @@ fun HomeScreen(
                 }
             }
         }
+
+        item { TaskSummary(uiState, onOpenTasks) }
 
         item {
             Row(

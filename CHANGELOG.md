@@ -1,5 +1,9 @@
 # Histórico
 
+## 0.2.11
+
+- Agenda de tarefas com horários, aprovação, resultado e motivo de bloqueio. Acesso à revisão original sem executar ações pela agenda.
+
 ## 0.2.5 piloto
 
 - Ícone nativo com cinco estados na compilação pessoal para Android 13 ou superior, nove expressões dentro do app e demonstração local. Removidos o widget e o atalho personalizado.
