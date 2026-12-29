@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,12 +35,16 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -95,9 +100,10 @@ fun FioTopBar(
             if (onBack != null) {
                 Surface(
                     modifier = Modifier
-                        .size(38.dp)
+                        .minimumInteractiveComponentSize()
+                        .size(40.dp)
                         .clip(RoundedCornerShape(10.dp))
-                        .clickable(onClick = onBack),
+                        .clickable(role = Role.Button, onClick = onBack),
                     shape = RoundedCornerShape(10.dp),
                     color = p.surface,
                     border = BorderStroke(1.dp, p.border)
@@ -128,7 +134,8 @@ fun FioTopBar(
                     fontSize = if (crumb.isNullOrBlank()) 19.sp else 16.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.semantics { heading() }
                 )
             }
         }
@@ -168,19 +175,25 @@ fun FioBottomBar(
                 Column(
                     modifier = Modifier
                         .weight(1f)
+                        .defaultMinSize(minHeight = 48.dp)
                         .clip(RoundedCornerShape(10.dp))
                         .background(if (active) p.primarySoft else Color.Transparent)
-                        .clickable { onSelect(tab) }
+                        .selectable(
+                            selected = active,
+                            onClick = { onSelect(tab) },
+                            role = Role.Tab
+                        )
                         .padding(vertical = 6.dp, horizontal = 2.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                    verticalArrangement = Arrangement.Center
                 ) {
                     Icon(
                         imageVector = tab.icon,
-                        contentDescription = tab.label,
+                        contentDescription = null,
                         tint = if (active) p.primary else p.textSec,
                         modifier = Modifier.size(19.dp)
                     )
+                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = tab.label,
                         color = if (active) p.primary else p.textSec,
@@ -206,12 +219,14 @@ fun StatusBadge(
     val shape = RoundedCornerShape(999.dp)
     Row(
         modifier = Modifier
+            .semantics(mergeDescendants = true) {}
+            .then(if (onClick != null) Modifier.minimumInteractiveComponentSize() else Modifier)
             .clip(shape)
             .background(backgroundColor)
             .then(
                 if (borderColor != null) Modifier.border(1.dp, borderColor, shape) else Modifier
             )
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
             .padding(horizontal = 9.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp)
@@ -243,11 +258,16 @@ fun FilterChipPill(
     val shape = RoundedCornerShape(999.dp)
     Box(
         modifier = Modifier
+            .minimumInteractiveComponentSize()
             .clip(shape)
             .background(if (selected) p.primarySoft else p.surface)
             .border(1.dp, if (selected) p.primary else p.border, shape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 7.dp),
+            .selectable(
+                selected = selected,
+                onClick = onClick,
+                role = Role.Tab
+            )
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
@@ -283,7 +303,7 @@ fun FioButton(
     Button(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.defaultMinSize(minHeight = 44.dp),
+        modifier = modifier.defaultMinSize(minHeight = 48.dp),
         shape = RoundedCornerShape(10.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = bg,
@@ -544,7 +564,11 @@ fun ModeAndStatusBanner(
                     color = p.primary,
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.clickable(onClick = onExitDemo)
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(role = Role.Button, onClick = onExitDemo)
+                        .padding(horizontal = 6.dp, vertical = 4.dp)
                 )
             }
         }
@@ -560,8 +584,9 @@ fun ModeAndStatusBanner(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 14.dp, vertical = 4.dp)
+                .defaultMinSize(minHeight = 48.dp)
                 .clip(RoundedCornerShape(10.dp))
-                .clickable(onClick = onOpenResilience),
+                .clickable(role = Role.Button, onClick = onOpenResilience),
             shape = RoundedCornerShape(10.dp),
             color = bg,
             border = BorderStroke(1.dp, bd)

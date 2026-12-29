@@ -35,4 +35,67 @@ sealed interface FioCodexRoute {
         Server -> BottomTab.SERVER
         else -> null
     }
+
+    fun serialize(): String = when (this) {
+        Home -> "home"
+        History -> "history"
+        Categories -> "categories"
+        is NewRequest -> listOf("new_request", encodePart(initialCategory), encodePart(initialSubcategory), encodePart(initialModel.orEmpty())).joinToString("|")
+        AlertsSettings -> "alerts_settings"
+        LinkedInHub -> "linkedin_hub"
+        is LinkedInSubcategory -> "linkedin_sub|${encodePart(subcategory)}"
+        is EditorialReview -> "editorial_review|${encodePart(itemId)}"
+        is DecisionReceipt -> "decision_receipt|${encodePart(itemId)}"
+        ProjectsHub -> "projects_hub"
+        is ProjectDetail -> "project_detail|${encodePart(projectName)}"
+        is TaskThread -> "task_thread|${encodePart(itemId)}"
+        is GitGates -> "git_gates|${encodePart(projectName.orEmpty())}|${if (remoteStage) "1" else "0"}"
+        AiConsumption -> "ai_consumption"
+        Server -> "server"
+        PauseAutomations -> "pause_automations"
+        Resilience -> "resilience"
+        Pairing -> "pairing"
+        Devices -> "devices"
+    }
+
+    companion object {
+        private fun encodePart(value: String): String =
+            value.replace("%", "%25").replace("|", "%7C")
+
+        private fun decodePart(value: String): String =
+            value.replace("%7C", "|").replace("%25", "%")
+
+        fun deserialize(raw: String): FioCodexRoute? {
+            val parts = raw.split("|")
+            return when (parts.firstOrNull()) {
+                "home" -> Home
+                "history" -> History
+                "categories" -> Categories
+                "new_request" -> NewRequest(
+                    initialCategory = parts.getOrNull(1)?.let(::decodePart)?.ifBlank { "LinkedIn" } ?: "LinkedIn",
+                    initialSubcategory = parts.getOrNull(2)?.let(::decodePart) ?: "Syncra Web",
+                    initialModel = parts.getOrNull(3)?.let(::decodePart)?.ifBlank { null }
+                )
+                "alerts_settings" -> AlertsSettings
+                "linkedin_hub" -> LinkedInHub
+                "linkedin_sub" -> parts.getOrNull(1)?.let(::decodePart)?.let(::LinkedInSubcategory)
+                "editorial_review" -> parts.getOrNull(1)?.let(::decodePart)?.let(::EditorialReview)
+                "decision_receipt" -> parts.getOrNull(1)?.let(::decodePart)?.let(::DecisionReceipt)
+                "projects_hub" -> ProjectsHub
+                "project_detail" -> parts.getOrNull(1)?.let(::decodePart)?.let(::ProjectDetail)
+                "task_thread" -> parts.getOrNull(1)?.let(::decodePart)?.let(::TaskThread)
+                "git_gates" -> GitGates(
+                    projectName = parts.getOrNull(1)?.let(::decodePart)?.ifBlank { null },
+                    remoteStage = parts.getOrNull(2) == "1"
+                )
+                "ai_consumption" -> AiConsumption
+                "server" -> Server
+                "pause_automations" -> PauseAutomations
+                "resilience" -> Resilience
+                "pairing" -> Pairing
+                "devices" -> Devices
+                else -> null
+            }
+        }
+    }
 }

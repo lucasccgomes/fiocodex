@@ -69,3 +69,9 @@ Para usar nove expressões, coloque uma grade PNG quadrada 3×3 (até 8 MiB) em 
 Execute `gradle :app:testDebugUnitTest :app:lintDebug :app:assembleDebug` no diretório Android. Teste com uma instalação separada e dados de demonstração. Valide os temas claro e escuro, incluindo as duas etapas de Git, e confirme a seleção de IA ao abrir Nova demanda pelo painel de consumo. Uma categoria criada no servidor deve aparecer sem edição do aplicativo. Remova ou arquive uma categoria selecionada e confirme que o envio fica bloqueado até a escolha de outra opção válida.
 
 No servidor do piloto, somente o Codex processa rascunhos automaticamente. A fila das demais IAs requer tratamento manual. Modelos sem sessão ou com cota esgotada não podem ser selecionados. Ao reduzir a fila de aprovações, um aviso já visível deve atualizar a contagem silenciosamente. Se o aviso tiver sido dispensado, somente uma nova pendência deve fazê-lo reaparecer.
+
+## Auditoria visual
+
+A entrega em [design/auditoria-visual.js](../design/auditoria-visual.js) cria uma página separada com cinco quadros por tema. O script é uma referência editável e não confirma a sincronização na nuvem. Verifique o contraste de barras, a troca de tema, a restauração de rotas e o widget com animações reduzidas. A revisão de navegação no piloto cobre 19 rotas e as duas etapas de Git.
+
+A validação da atualização deve distinguir detecção da versão, download, envio ao instalador e instalação confirmada pelo número de versão. Uma instalação por USB não comprova atualização automática. O Android pode exigir a verificação do desenvolvedor mesmo com assinatura válida.

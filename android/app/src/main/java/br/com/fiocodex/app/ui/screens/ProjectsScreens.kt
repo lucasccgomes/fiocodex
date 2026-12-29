@@ -101,13 +101,15 @@ fun ProjectsHubScreen(
                         .clip(RoundedCornerShape(999.dp))
                         .background(p.subtle)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(progress.coerceIn(0.08f, 1f))
-                            .height(6.dp)
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(p.proj)
-                    )
+                    if (progress > 0f) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(progress.coerceIn(0.04f, 1f))
+                                .height(6.dp)
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(p.proj)
+                        )
+                    }
                 }
                 Text(
                     text = "$doneCount/${itemsInProject.size} concluídas · $pendingGates gates Git pendentes",
@@ -166,23 +168,35 @@ fun ProjectDetailScreen(
             }
         }
 
-        items(items, key = { it.id }) { item ->
-            val (stLbl, stCol, stBg) = statusColors(item.status, p)
-            DemandCard(
-                categoryLabel = "AÇÃO: ${item.action.uppercase()} · ${item.branch ?: "local"}",
-                categoryColor = p.proj,
-                statusLabel = stLbl,
-                statusColor = stCol,
-                statusBg = stBg,
-                title = item.title,
-                excerpt = item.body.take(140),
-                meta = "${item.versionLabel} · ${item.shortDigest}",
-                cta = if (item.status.equals("uncertain", ignoreCase = true)) "Ver estado →" else "Abrir conversa →",
-                onClick = {
-                    if (item.status.equals("uncertain", ignoreCase = true)) onOpenResilience()
-                    else onOpenTaskThread(item.id)
+        if (items.isEmpty()) {
+            item {
+                FioCard {
+                    Text(
+                        text = "Nenhuma tarefa registrada em $projectName no momento.",
+                        color = p.textSec,
+                        fontSize = 12.5.sp
+                    )
                 }
-            )
+            }
+        } else {
+            items(items, key = { it.id }) { item ->
+                val (stLbl, stCol, stBg) = statusColors(item.status, p)
+                DemandCard(
+                    categoryLabel = "AÇÃO: ${item.action.uppercase()} · ${item.branch ?: "local"}",
+                    categoryColor = p.proj,
+                    statusLabel = stLbl,
+                    statusColor = stCol,
+                    statusBg = stBg,
+                    title = item.title,
+                    excerpt = item.body.take(140),
+                    meta = "${item.versionLabel} · ${item.shortDigest}",
+                    cta = if (item.status.equals("uncertain", ignoreCase = true)) "Ver estado →" else "Abrir conversa →",
+                    onClick = {
+                        if (item.status.equals("uncertain", ignoreCase = true)) onOpenResilience()
+                        else onOpenTaskThread(item.id)
+                    }
+                )
+            }
         }
     }
 }

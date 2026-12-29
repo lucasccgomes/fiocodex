@@ -20,6 +20,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import br.com.fiocodex.app.data.ModelUsage
+import br.com.fiocodex.app.data.acceptsRequest
 import br.com.fiocodex.app.ui.components.FilterChipPill
 import br.com.fiocodex.app.ui.components.FioCard
 import br.com.fiocodex.app.ui.components.StatusBadge
@@ -80,7 +81,11 @@ fun AiConsumptionScreen(
             }
         } else {
             items(models, key = { it.name }) { model ->
-                ModelUsageCard(model = model, mode = mode, onClick = { onSelectModelForRequest(model.name) })
+                ModelUsageCard(
+                    model = model,
+                    mode = mode,
+                    onClick = if (model.acceptsRequest()) ({ onSelectModelForRequest(model.name) }) else null
+                )
             }
         }
     }
@@ -90,7 +95,7 @@ fun AiConsumptionScreen(
 private fun ModelUsageCard(
     model: ModelUsage,
     mode: String,
-    onClick: () -> Unit
+    onClick: (() -> Unit)?
 ) {
     val p = FioTheme.palette
     val (stLabel, stCol, stBg) = when (model.status.lowercase()) {

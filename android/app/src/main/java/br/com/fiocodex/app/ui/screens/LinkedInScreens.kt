@@ -14,6 +14,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -98,35 +100,55 @@ fun LinkedInHubScreen(
             )
         }
 
+        val pendingPreviews = visibleItems.filter { it.canDecide }.take(6)
+
         item {
             Text(
                 text = "Acesso direto às prévias",
                 color = p.text,
                 fontSize = 13.5.sp,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.semantics { heading() }
             )
         }
 
-        items(visibleItems.filter { it.canDecide }.take(6), key = { it.id }) { item ->
-            val (accent, _, _) = subcategoryAccent(item.subcategory, item.category, p)
-            val (stLbl, stCol, stBg) = statusColors(item.status, p)
-            DemandCard(
-                categoryLabel = "${item.subcategory.uppercase()} · ${item.versionLabel}",
-                categoryColor = accent,
-                statusLabel = stLbl,
-                statusColor = stCol,
-                statusBg = stBg,
-                title = item.title,
-                meta = "Hash ${item.shortDigest} · ${item.media.size} mídia(s)",
-                cta = "Prévia →",
-                onClick = { onOpenItem(item) }
-            )
+        if (pendingPreviews.isEmpty()) {
+            item {
+                FioCard {
+                    Text(
+                        text = if (selectedChip == "Todas") {
+                            "Nenhuma prévia aguardando aprovação no LinkedIn."
+                        } else {
+                            "Nenhuma prévia pendente em $selectedChip."
+                        },
+                        color = p.textSec,
+                        fontSize = 12.5.sp
+                    )
+                }
+            }
+        } else {
+            items(pendingPreviews, key = { it.id }) { item ->
+                val (accent, _, _) = subcategoryAccent(item.subcategory, item.category, p)
+                val (stLbl, stCol, stBg) = statusColors(item.status, p)
+                DemandCard(
+                    categoryLabel = "${item.subcategory.uppercase()} · ${item.versionLabel}",
+                    categoryColor = accent,
+                    statusLabel = stLbl,
+                    statusColor = stCol,
+                    statusBg = stBg,
+                    title = item.title,
+                    meta = "Hash ${item.shortDigest} · ${item.media.size} mídia(s)",
+                    cta = "Prévia →",
+                    onClick = { onOpenItem(item) }
+                )
+            }
         }
 
         item {
+            val targetSubcategory = if (selectedChip != "Todas") selectedChip else subcategories.first()
             FioButton(
                 text = "+ Nova pauta LinkedIn",
-                onClick = { onNewRequest(subcategories.first()) },
+                onClick = { onNewRequest(targetSubcategory) },
                 modifier = Modifier.fillMaxWidth()
             )
         }

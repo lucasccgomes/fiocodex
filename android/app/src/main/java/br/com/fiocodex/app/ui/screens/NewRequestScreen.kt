@@ -47,11 +47,14 @@ fun NewRequestScreen(
     val initial = (initialCategory to initialSubcategory).takeIf { it in presets }
         ?: presets.firstOrNull { it.first == initialCategory }
         ?: presets.firstOrNull()
-    var selection by remember(initialCategory, initialSubcategory) { mutableStateOf(initial) }
+    var selection by remember(initialCategory, initialSubcategory, presets.isEmpty()) { mutableStateOf(initial) }
     val models = uiState.appState.models
     val availableModels = models.map { it.name }
-    var selectedModel by remember(initialModel) {
-        mutableStateOf(initialModel ?: models.firstOrNull { it.acceptsRequest() }?.name)
+    val validInitialModel = initialModel?.takeIf { candidate ->
+        models.any { it.name == candidate && it.acceptsRequest() }
+    }
+    var selectedModel by remember(initialModel, models.isEmpty()) {
+        mutableStateOf(validInitialModel ?: models.firstOrNull { it.acceptsRequest() }?.name)
     }
     var title by remember { mutableStateOf("") }
     var body by remember { mutableStateOf("") }

@@ -1,4 +1,5 @@
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/mascot_widget_description"
     android:minWidth="48dp" android:minHeight="48dp"
     android:targetCellWidth="1" android:targetCellHeight="1"
     android:updatePeriodMillis="0" android:initialLayout="@layout/mascot"

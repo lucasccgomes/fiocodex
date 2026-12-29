@@ -1,7 +1,15 @@
 package br.com.fiocodex.app
 
+import android.animation.ValueAnimator
 import br.com.fiocodex.app.alerts.ApprovalService
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,6 +23,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Modifier
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -77,12 +88,34 @@ fun FioCodexApp(
     } else {
         FioCodexRoute.Pairing
     }
-    val backStack = remember { mutableStateListOf<FioCodexRoute>(initialRoute) }
+    val backStackSaver = remember {
+        listSaver<SnapshotStateList<FioCodexRoute>, String>(
+            save = { stack -> stack.map { it.serialize() } },
+            restore = { saved ->
+                val restored = if (initialRoute == FioCodexRoute.Pairing) emptyList()
+                else saved.mapNotNull { FioCodexRoute.deserialize(it) }
+                mutableStateListOf<FioCodexRoute>().apply {
+                    addAll(restored.ifEmpty { listOf(initialRoute) })
+                }
+            }
+        )
+    }
+    val backStack = rememberSaveable(saver = backStackSaver) {
+        mutableStateListOf<FioCodexRoute>(initialRoute)
+    }
     val currentRoute = backStack.lastOrNull() ?: FioCodexRoute.Home
 
     fun navigate(route: FioCodexRoute) {
         if (backStack.lastOrNull() != route) {
             backStack.add(route)
+        }
+    }
+
+    fun replaceTop(route: FioCodexRoute) {
+        if (backStack.isEmpty()) {
+            backStack.add(route)
+        } else {
+            backStack[backStack.lastIndex] = route
         }
     }
 
@@ -187,7 +220,13 @@ fun FioCodexApp(
             is FioCodexRoute.DecisionReceipt -> {
                 val item = uiState.appState.items.firstOrNull { it.id == currentRoute.itemId }
                 val rej = item?.status.equals("rejected", true)
-                Triple("Recibo ${item?.versionLabel ?: ""}".trim(), "Auditoria", Triple(if (rej) "Recusado" else "Aprovado", if (rej) p.err else p.ok, if (rej) p.errBg else p.okBg))
+                val done = item?.status.equals("done", true)
+                val statusPill = when {
+                    rej -> Triple("Recusado", p.err, p.errBg)
+                    done -> Triple("Concluído", p.ok, p.okBg)
+                    else -> Triple("Aprovado", p.ok, p.okBg)
+                }
+                Triple("Recibo ${item?.versionLabel ?: ""}".trim(), "Auditoria", statusPill)
             }
             FioCodexRoute.ProjectsHub -> Triple("Projetos", null, Triple("Gates Git", p.proj, p.projSoft))
             is FioCodexRoute.ProjectDetail -> Triple(currentRoute.projectName, "Projetos", Triple("Isolado", p.proj, p.projSoft))
@@ -224,7 +263,7 @@ fun FioCodexApp(
                             onOpenResilience = { navigate(FioCodexRoute.Resilience) },
                             onExitDemo = {
                                 viewModel.exitDemoMode()
-                                if (!uiState.isPaired) replaceRoot(FioCodexRoute.Pairing)
+                                if (!viewModel.uiState.value.isPaired) replaceRoot(FioCodexRoute.Pairing)
                             }
                         )
                     }
@@ -253,7 +292,18 @@ fun FioCodexApp(
                     .fillMaxSize()
                     .padding(innerPadding)
             ) {
-                when (currentRoute) {
+                AnimatedContent(
+                    targetState = currentRoute,
+                    transitionSpec = {
+                        if (ValueAnimator.areAnimatorsEnabled()) {
+                            fadeIn(animationSpec = tween(160)) togetherWith fadeOut(animationSpec = tween(120))
+                        } else {
+                            EnterTransition.None togetherWith ExitTransition.None
+                        }
+                    },
+                    label = "route_transition"
+                ) { activeRoute ->
+                when (activeRoute) {
                     FioCodexRoute.Home -> HomeScreen(
                         uiState = uiState,
                         onOpenSearch = { navigate(FioCodexRoute.History) },
@@ -285,9 +335,9 @@ fun FioCodexApp(
 
                     is FioCodexRoute.NewRequest -> NewRequestScreen(
                         uiState = uiState,
-                        initialCategory = currentRoute.initialCategory,
-                        initialSubcategory = currentRoute.initialSubcategory,
-                        initialModel = currentRoute.initialModel,
+                        initialCategory = activeRoute.initialCategory,
+                        initialSubcategory = activeRoute.initialSubcategory,
+                        initialModel = activeRoute.initialModel,
                         onSubmit = { cat, sub, title, body, model ->
                             viewModel.createRequest(cat, sub, title, body, model) {
                                 popBack()
@@ -300,8 +350,11 @@ fun FioCodexApp(
                         uiState = uiState,
                         onSelectTheme = viewModel::setThemePreference,
                         onToggleBiometrics = { enabled ->
-                            if (enabled) viewModel.setBiometricsRequired(true)
-                            else if (!uiState.isDemoMode) {
+                            if (enabled) {
+                                viewModel.setBiometricsRequired(true)
+                            } else if (uiState.isDemoMode) {
+                                viewModel.setBiometricsRequired(false)
+                            } else {
                                 runWithOptionalBiometrics(true, "Segurança", "Confirmar mudança de proteção") {
                                     viewModel.setBiometricsRequired(false)
                                 }
@@ -319,16 +372,16 @@ fun FioCodexApp(
                     )
 
                     is FioCodexRoute.LinkedInSubcategory -> LinkedInSubcategoryScreen(
-                        subcategory = currentRoute.subcategory,
+                        subcategory = activeRoute.subcategory,
                         uiState = uiState,
                         onOpenItem = ::openItemSmart,
                         onNewRequest = {
-                            navigate(FioCodexRoute.NewRequest("LinkedIn", currentRoute.subcategory))
+                            navigate(FioCodexRoute.NewRequest("LinkedIn", activeRoute.subcategory))
                         }
                     )
 
                     is FioCodexRoute.EditorialReview -> {
-                        val item = uiState.appState.items.firstOrNull { it.id == currentRoute.itemId }
+                        val item = uiState.appState.items.firstOrNull { it.id == activeRoute.itemId }
                         EditorialReviewScreen(
                             item = item,
                             uiState = uiState,
@@ -339,7 +392,7 @@ fun FioCodexApp(
                                     subtitle = "Autorizar ${target.action} para ${target.shortDigest}"
                                 ) {
                                     viewModel.submitDecision(target, "approve", "", publicConsent) {
-                                        navigate(FioCodexRoute.DecisionReceipt(target.id))
+                                        replaceTop(FioCodexRoute.DecisionReceipt(target.id))
                                     }
                                 }
                             },
@@ -348,7 +401,7 @@ fun FioCodexApp(
                             },
                             onReject = { target, reason ->
                                 viewModel.submitDecision(target, "reject", reason, false) {
-                                    navigate(FioCodexRoute.DecisionReceipt(target.id))
+                                    replaceTop(FioCodexRoute.DecisionReceipt(target.id))
                                 }
                             },
                             onOpenThread = { id -> navigate(FioCodexRoute.TaskThread(id)) },
@@ -358,7 +411,7 @@ fun FioCodexApp(
                     }
 
                     is FioCodexRoute.DecisionReceipt -> {
-                        val item = uiState.appState.items.firstOrNull { it.id == currentRoute.itemId }
+                        val item = uiState.appState.items.firstOrNull { it.id == activeRoute.itemId }
                         DecisionReceiptScreen(
                             item = item,
                             uiState = uiState,
@@ -382,16 +435,16 @@ fun FioCodexApp(
                     )
 
                     is FioCodexRoute.ProjectDetail -> ProjectDetailScreen(
-                        projectName = currentRoute.projectName,
+                        projectName = activeRoute.projectName,
                         uiState = uiState,
                         onOpenTaskThread = { id -> navigate(FioCodexRoute.TaskThread(id)) },
-                        onOpenGitLocal = { navigate(FioCodexRoute.GitGates(currentRoute.projectName, false)) },
-                        onOpenGitRemote = { navigate(FioCodexRoute.GitGates(currentRoute.projectName, true)) },
+                        onOpenGitLocal = { navigate(FioCodexRoute.GitGates(activeRoute.projectName, false)) },
+                        onOpenGitRemote = { navigate(FioCodexRoute.GitGates(activeRoute.projectName, true)) },
                         onOpenResilience = { navigate(FioCodexRoute.Resilience) }
                     )
 
                     is FioCodexRoute.TaskThread -> {
-                        val item = uiState.appState.items.firstOrNull { it.id == currentRoute.itemId }
+                        val item = uiState.appState.items.firstOrNull { it.id == activeRoute.itemId }
                         TaskThreadScreen(
                             item = item,
                             uiState = uiState,
@@ -404,8 +457,8 @@ fun FioCodexApp(
                     }
 
                     is FioCodexRoute.GitGates -> GitGatesScreen(
-                        projectName = currentRoute.projectName,
-                        initialRemoteStage = currentRoute.remoteStage,
+                        projectName = activeRoute.projectName,
+                        initialRemoteStage = activeRoute.remoteStage,
                         uiState = uiState,
                         onApproveWithBiometrics = { target, publicConsent ->
                             runWithOptionalBiometrics(
@@ -487,6 +540,7 @@ fun FioCodexApp(
                         },
                         onOpenPairing = { navigate(FioCodexRoute.Pairing) }
                     )
+                }
                 }
             }
         }

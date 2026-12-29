@@ -1,5 +1,11 @@
 # Histórico
 
+## 0.2.4 piloto
+
+- Temas com melhor contraste, barras do sistema sincronizadas e navegação restaurada com sessão ativa.
+- Melhorias nos controles acessíveis, no widget, nos filtros e nos estados de conexão.
+- Projeto editável de auditoria para os dois temas em `design/auditoria-visual.js`.
+
 ## 0.2.3 piloto
 
 - Nova demanda usa as categorias ativas do servidor e mantém a IA escolhida no painel de consumo. Identifica a fila manual e bloqueia provedores sem sessão ou sem cota.

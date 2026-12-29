@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -16,10 +17,14 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -57,36 +62,45 @@ fun HomeScreen(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item {
-            androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                br.com.fiocodex.app.ui.components.AnimatedPersonalIcon(pendingAll.isNotEmpty())
-            }
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .clickable(onClick = onOpenSearch),
-                shape = RoundedCornerShape(10.dp),
-                color = p.surface,
-                border = androidx.compose.foundation.BorderStroke(1.dp, p.border)
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    br.com.fiocodex.app.ui.components.AnimatedPersonalIcon(pendingAll.isNotEmpty())
+                }
+                Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 11.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                        .defaultMinSize(minHeight = 48.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable(role = Role.Button, onClick = onOpenSearch),
+                    shape = RoundedCornerShape(10.dp),
+                    color = p.surface,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, p.border)
                 ) {
-                    Text(
-                        text = "Buscar demandas, hashes, tarefas ou histórico...",
-                        color = p.textTri,
-                        fontSize = 12.5.sp,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Icon(
-                        imageVector = Icons.Rounded.Search,
-                        contentDescription = "Buscar",
-                        tint = p.textSec
-                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Buscar demandas, hashes, tarefas ou histórico...",
+                            color = p.textTri,
+                            fontSize = 12.5.sp,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Icon(
+                            imageVector = Icons.Rounded.Search,
+                            contentDescription = null,
+                            tint = p.textSec
+                        )
+                    }
                 }
             }
         }
@@ -153,14 +167,23 @@ fun HomeScreen(
                     text = "Aguardando sua decisão",
                     color = p.text,
                     fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.semantics { heading() }
                 )
                 Text(
                     text = if (uiState.isLoading) "Atualizando..." else "Atualizar",
                     color = p.primary,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.clickable(enabled = !uiState.isLoading, onClick = onRefresh)
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(
+                            enabled = !uiState.isLoading,
+                            role = Role.Button,
+                            onClick = onRefresh
+                        )
+                        .padding(horizontal = 6.dp, vertical = 4.dp)
                 )
             }
         }
@@ -198,7 +221,8 @@ fun HomeScreen(
                 text = "Atalhos rápidos",
                 color = p.text,
                 fontSize = 14.sp,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.semantics { heading() }
             )
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(

@@ -1,7 +1,7 @@
 package br.com.fiocodex.app.ui.components
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -28,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -144,7 +145,11 @@ fun ApprovalConfirmSheet(
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { consentChecked = !consentChecked },
+                    .toggleable(
+                        value = consentChecked,
+                        role = Role.Checkbox,
+                        onValueChange = { consentChecked = it }
+                    ),
                 shape = RoundedCornerShape(12.dp),
                 color = if (consentChecked) p.okBg else p.surface,
                 border = BorderStroke(1.dp, if (consentChecked) p.okBorder else p.borderStrong)
@@ -158,7 +163,7 @@ fun ApprovalConfirmSheet(
                 ) {
                     Checkbox(
                         checked = consentChecked,
-                        onCheckedChange = { consentChecked = it }
+                        onCheckedChange = null
                     )
                     Text(
                         text = if (item.isPublishAction) {
@@ -241,11 +246,12 @@ fun ReviseItemSheet(
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 suggestions.forEach { chip ->
+                    val isSelected = comment.contains(chip, ignoreCase = true)
                     FilterChipPill(
                         label = chip,
-                        selected = comment.contains(chip, ignoreCase = true),
+                        selected = isSelected,
                         onClick = {
-                            comment = if (comment.isBlank()) chip else "$comment; $chip"
+                            comment = toggleChipInText(comment, chip)
                         }
                     )
                 }
@@ -321,11 +327,12 @@ fun RejectItemSheet(
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 reasons.forEach { chip ->
+                    val isSelected = reason.contains(chip, ignoreCase = true)
                     FilterChipPill(
                         label = chip,
-                        selected = reason.contains(chip, ignoreCase = true),
+                        selected = isSelected,
                         onClick = {
-                            reason = if (reason.isBlank()) chip else "$reason; $chip"
+                            reason = toggleChipInText(reason, chip)
                         }
                     )
                 }
@@ -354,5 +361,15 @@ fun RejectItemSheet(
                 modifier = Modifier.fillMaxWidth()
             )
         }
+    }
+}
+
+private fun toggleChipInText(current: String, chip: String): String {
+    val parts = current.split(";").map { it.trim() }.filter { it.isNotEmpty() }
+    val exists = parts.any { it.equals(chip, ignoreCase = true) }
+    return if (exists) {
+        parts.filterNot { it.equals(chip, ignoreCase = true) }.joinToString("; ")
+    } else {
+        (parts + chip).joinToString("; ")
     }
 }

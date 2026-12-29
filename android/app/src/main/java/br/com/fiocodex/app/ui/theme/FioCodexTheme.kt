@@ -1,5 +1,8 @@
 package br.com.fiocodex.app.ui.theme
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
@@ -8,11 +11,14 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
 import br.com.fiocodex.app.data.ThemePreference
 
 @Immutable
@@ -68,7 +74,7 @@ val LightFioPalette = FioPalette(
     borderStrong = Color(0xFFC8CCC3),
     text = Color(0xFF14171A),
     textSec = Color(0xFF525A65),
-    textTri = Color(0xFF7E8794),
+    textTri = Color(0xFF5C6573),
     white = Color(0xFFFFFFFF),
     primary = Color(0xFF2F5BEA),
     primaryBtn = Color(0xFF2F5BEA),
@@ -109,7 +115,7 @@ val DarkFioPalette = FioPalette(
     borderStrong = Color(0xFF3E4759),
     text = Color(0xFFF2F4F8),
     textSec = Color(0xFFA4AEBC),
-    textTri = Color(0xFF7A8599),
+    textTri = Color(0xFF909BB0),
     white = Color(0xFFFFFFFF),
     primary = Color(0xFF6B8FFF),
     primaryBtn = Color(0xFF3B66F5),
@@ -165,7 +171,7 @@ fun FioCodexTheme(
     val colorScheme = if (useDark) {
         darkColorScheme(
             primary = palette.primary,
-            onPrimary = palette.white,
+            onPrimary = Color(0xFF0B132B),
             background = palette.canvas,
             onBackground = palette.text,
             surface = palette.surface,
@@ -174,7 +180,7 @@ fun FioCodexTheme(
             onSurfaceVariant = palette.textSec,
             outline = palette.border,
             error = palette.err,
-            onError = palette.white
+            onError = Color(0xFF2B0A0D)
         )
     } else {
         lightColorScheme(
@@ -192,6 +198,16 @@ fun FioCodexTheme(
         )
     }
 
+    val view = LocalView.current
+    if (!view.isInEditMode) {
+        SideEffect {
+            val window = view.context.findActivity()?.window ?: return@SideEffect
+            val insetsController = WindowCompat.getInsetsController(window, view)
+            insetsController.isAppearanceLightStatusBars = !useDark
+            insetsController.isAppearanceLightNavigationBars = !useDark
+        }
+    }
+
     CompositionLocalProvider(LocalFioPalette provides palette) {
         MaterialTheme(
             colorScheme = colorScheme,
@@ -199,6 +215,12 @@ fun FioCodexTheme(
             content = content
         )
     }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
 
 object FioTheme {

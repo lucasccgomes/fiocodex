@@ -243,24 +243,43 @@ fun ResilienceScreen(
         uiState.uncertainItemIds.contains(it.id) || it.status.equals("uncertain", ignoreCase = true)
     }
 
+    val hasUncertain = uncertainItems.isNotEmpty()
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item {
-            FioCard(backgroundColor = p.warnBg, borderColor = p.warnBorder) {
+            FioCard(
+                backgroundColor = if (hasUncertain) p.warnBg else p.surface,
+                borderColor = if (hasUncertain) p.warnBorder else p.border
+            ) {
                 Text(
                     text = "RESULTADO INCERTO (${uncertainItems.size})",
-                    color = p.warn,
+                    color = if (hasUncertain) p.warn else p.textSec,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "Quando a conexão cai após o envio de uma decisão, o reenvio automático fica bloqueado para evitar duplicidade. Consulte o estado real antes de decidir novamente.",
+                    text = if (hasUncertain) {
+                        "Quando a conexão cai após o envio de uma decisão, o reenvio automático fica bloqueado para evitar duplicidade. Consulte o estado real antes de decidir novamente."
+                    } else {
+                        "Nenhuma ação com resultado incerto no momento. Caso a conexão caia após um envio, o reenvio automático é bloqueado até consultar o servidor."
+                    },
                     color = p.text,
                     fontSize = 12.sp
                 )
+                if (hasUncertain) {
+                    uncertainItems.forEach { uncertain ->
+                        Text(
+                            text = "• ${uncertain.title} (${uncertain.versionLabel} · ${uncertain.shortDigest})",
+                            color = p.text,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
                 FioButton(
                     text = if (uiState.isLoading) "Consultando..." else "Consultar status real no servidor",
                     onClick = onConsultServerState,
@@ -268,33 +287,43 @@ fun ResilienceScreen(
                     enabled = !uiState.isLoading,
                     modifier = Modifier.fillMaxWidth()
                 )
-                FioButton(
-                    text = "Reenvio automático bloqueado",
-                    onClick = {},
-                    style = FioButtonStyle.SECONDARY,
-                    enabled = false,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                if (hasUncertain) {
+                    FioButton(
+                        text = "Reenvio automático bloqueado",
+                        onClick = {},
+                        style = FioButtonStyle.SECONDARY,
+                        enabled = false,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             }
         }
 
         item {
-            FioCard(backgroundColor = p.errBg, borderColor = p.errBorder) {
+            FioCard(
+                backgroundColor = if (uiState.isOffline) p.errBg else p.okBg,
+                borderColor = if (uiState.isOffline) p.errBorder else p.okBorder
+            ) {
                 Text(
                     text = if (uiState.isOffline) "MODO OFFLINE ATIVO" else "CONEXÃO ESTÁVEL",
-                    color = p.err,
+                    color = if (uiState.isOffline) p.err else p.ok,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "Sem rede, o cache local permanece legível, mas aprovações públicas, recusas, revisões e gates Git ficam estritamente bloqueados.",
+                    text = if (uiState.isOffline) {
+                        "Sem rede, o cache local permanece legível, mas aprovações públicas, recusas, revisões e gates Git ficam estritamente bloqueados."
+                    } else {
+                        "Comunicação ativa com o servidor. Se a rede cair, o cache local permanece legível e decisões sensíveis são bloqueadas automaticamente."
+                    },
                     color = p.text,
                     fontSize = 12.sp
                 )
                 FioButton(
-                    text = "Tentar reconectar ao servidor",
+                    text = if (uiState.isOffline) "Tentar reconectar ao servidor" else "Verificar conexão agora",
                     onClick = onConsultServerState,
                     style = FioButtonStyle.SECONDARY,
+                    enabled = !uiState.isLoading,
                     modifier = Modifier.fillMaxWidth()
                 )
             }

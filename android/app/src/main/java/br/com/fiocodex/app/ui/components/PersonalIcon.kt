@@ -78,6 +78,9 @@ object PersonalIcon {
 
     internal val revision = MutableStateFlow(0)
 
+    @Volatile
+    private var lastSyncedState: Pair<Boolean, Int>? = null
+
     internal fun iconFile(context: Context): File = File(context.applicationContext.filesDir, FILE_NAME)
 
     internal val approvedAt = MutableStateFlow(0L)
@@ -87,8 +90,16 @@ object PersonalIcon {
     internal fun poses(c: Context): List<Bitmap>? {
         val f = sheet(c)
         if (!f.isFile) return null
-        val atlas = BitmapFactory.decodeFile(f.path) ?: return null
-        return List(9) { Bitmap.createBitmap(atlas, it % 3 * 192, it / 3 * 192, 192, 192) }
+        val atlas = runCatching { BitmapFactory.decodeFile(f.path) }.getOrNull() ?: return null
+        if (atlas.width < 576 || atlas.height < 576) {
+            atlas.recycle()
+            return null
+        }
+        return try {
+            List(9) { Bitmap.createBitmap(atlas, it % 3 * 192, it / 3 * 192, 192, 192) }
+        } finally {
+            atlas.recycle()
+        }
     }
 
     fun importLocal(context: Context) {
@@ -185,6 +196,7 @@ object PersonalIcon {
                     .setIcon(Icon.createWithResource(context, br.com.fiocodex.app.R.drawable.ic_launcher)).build()))
             }
             revision.value += 1
+            lastSyncedState = null
         }
         return deleted
     }
@@ -207,6 +219,7 @@ object PersonalIcon {
     }
 
     fun update(context: Context, pending: Boolean) {
+        lastSyncedState = pending to revision.value
         runCatching { MascotWidget.refresh(context, pending) }
         runCatching {
             val appContext = context.applicationContext
@@ -219,6 +232,12 @@ object PersonalIcon {
             val updated = buildShortcutInfo(appContext, base, pending)
             manager.updateShortcuts(listOf(updated))
         }
+    }
+
+    internal fun syncIfChanged(context: Context, pending: Boolean, rev: Int) {
+        val next = pending to rev
+        if (lastSyncedState == next) return
+        update(context, pending)
     }
 
     private fun buildShortcutInfo(
@@ -435,11 +454,17 @@ fun PersonalIconSettings(pending: Boolean) {
             FioButton(
                 text = "Remover foto local",
                 onClick = {
-                    PersonalIcon.remove(context)
-                    MascotWidget.refresh(context)
-                    previewBitmap = null
-                    statusMessage = "Foto local removida."
-                    isError = false
+                    scope.launch {
+                        isBusy = true
+                        withContext(Dispatchers.IO) {
+                            PersonalIcon.remove(context)
+                            MascotWidget.refresh(context)
+                        }
+                        previewBitmap = null
+                        statusMessage = "Foto local removida."
+                        isError = false
+                        isBusy = false
+                    }
                 },
                 style = FioButtonStyle.GHOST_DANGER,
                 enabled = !isBusy,
@@ -491,7 +516,7 @@ fun AnimatedPersonalIcon(pending: Boolean) {
     }
     val blink = remember { Animatable(0f) }
     LaunchedEffect(eyes, pending) {
-        if (eyes != null) {
+        if (eyes != null && android.animation.ValueAnimator.areAnimatorsEnabled()) {
             kotlinx.coroutines.delay(470)
             while (true) {
                 blink.animateTo(1f, tween(95))
@@ -499,6 +524,8 @@ fun AnimatedPersonalIcon(pending: Boolean) {
                 blink.animateTo(0f, tween(125))
                 kotlinx.coroutines.delay(4800)
             }
+        } else {
+            blink.snapTo(0f)
         }
     }
     val offsetY = remember { Animatable(0f) }
@@ -509,11 +536,17 @@ fun AnimatedPersonalIcon(pending: Boolean) {
 
     LaunchedEffect(pending, rev) {
         withContext(Dispatchers.IO) {
-            PersonalIcon.update(context, pending)
+            PersonalIcon.syncIfChanged(context, pending, rev)
         }
     }
 
     LaunchedEffect(pending, pose) {
+        if (!android.animation.ValueAnimator.areAnimatorsEnabled()) {
+            offsetY.snapTo(0f)
+            rotation.snapTo(0f)
+            glowAlpha.snapTo(0f)
+            return@LaunchedEffect
+        }
         if (pose == 5 || pose == 1) return@LaunchedEffect
         glowAlpha.snapTo(if (pose == 3 || pose == 6) .55f else .12f)
         launch {

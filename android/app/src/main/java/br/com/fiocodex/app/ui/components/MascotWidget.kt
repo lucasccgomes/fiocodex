@@ -1,5 +1,6 @@
 package br.com.fiocodex.app.ui.components
 
+import android.animation.ValueAnimator
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
@@ -20,6 +21,9 @@ class MascotWidget : AppWidgetProvider() {
     }
 
     companion object {
+        // 80x80 ARGB_8888 = 25.6 KB per frame; 26 frames ~= 665 KB, safely below Android's 1 MB Binder IPC limit.
+        private const val WIDGET_FRAME_PX = 80
+
         private fun component(c: Context) = ComponentName(c, MascotWidget::class.java)
 
         fun pin(c: Context): Boolean {
@@ -34,7 +38,12 @@ class MascotWidget : AppWidgetProvider() {
             val manager = AppWidgetManager.getInstance(c)
             val ids = manager.getAppWidgetIds(component(c))
             if (ids.isEmpty()) return
+            val marked = prefs.getBoolean("pending", false)
             val view = RemoteViews(c.packageName, R.layout.mascot)
+            view.setContentDescription(
+                R.id.mascot,
+                if (marked) "FioCodex — há pendências aguardando decisão" else "FioCodex — abrir aplicativo"
+            )
             val launch = Intent(c, MainActivity::class.java).apply {
                 action = Intent.ACTION_MAIN
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
@@ -43,12 +52,29 @@ class MascotWidget : AppWidgetProvider() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
             val photo = PersonalIcon.loadBitmap(c)
             if (photo != null) {
-                val marked = prefs.getBoolean("pending", false)
+                val animatorsEnabled = ValueAnimator.areAnimatorsEnabled()
                 val frames = PersonalIcon.poses(c)
-                val normal = PersonalIcon.renderShortcutBitmap(photo, marked)
-                val images = frames?.map {
-                    Bitmap.createScaledBitmap(PersonalIcon.renderShortcutBitmap(it, marked), 140, 140, true)
-                } ?: listOf(normal, wink(c, normal, marked))
+                val images = if (frames != null) {
+                    frames.map { poseBitmap ->
+                        val rendered = PersonalIcon.renderShortcutBitmap(poseBitmap, marked)
+                        val scaled = Bitmap.createScaledBitmap(rendered, WIDGET_FRAME_PX, WIDGET_FRAME_PX, true)
+                        if (scaled !== rendered) rendered.recycle()
+                        scaled
+                    }
+                } else {
+                    val normalFull = PersonalIcon.renderShortcutBitmap(photo, marked)
+                    val winkFull = wink(c, normalFull, marked)
+                    val normalScaled = Bitmap.createScaledBitmap(normalFull, WIDGET_FRAME_PX, WIDGET_FRAME_PX, true)
+                    val winkScaled = if (winkFull === normalFull) {
+                        normalScaled
+                    } else {
+                        val scaled = Bitmap.createScaledBitmap(winkFull, WIDGET_FRAME_PX, WIDGET_FRAME_PX, true)
+                        if (scaled !== winkFull) winkFull.recycle()
+                        scaled
+                    }
+                    if (normalScaled !== normalFull) normalFull.recycle()
+                    listOf(normalScaled, winkScaled)
+                }
                 val order = if (marked)
                     intArrayOf(4,4,4,6,6,4,4,4,0,0,0,0,1,0,0,2,2,2,7,7,0,0,8,8,8,8)
                 else
@@ -80,7 +106,12 @@ class MascotWidget : AppWidgetProvider() {
                     R.id.open_eye_24,
                     R.id.open_eye_25)
                 idsByStep.forEachIndexed { index, id ->
-                    val frame = if (frames != null) order[index] else if (index == 12) 1 else 0
+                    val frame = when {
+                        !animatorsEnabled -> 0
+                        frames != null -> order[index].coerceIn(0, images.lastIndex)
+                        index == 12 -> 1.coerceAtMost(images.lastIndex)
+                        else -> 0
+                    }
                     view.setImageViewBitmap(id, images[frame])
                 }
             }

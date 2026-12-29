@@ -34,3 +34,21 @@ class Mirror(unittest.TestCase):
                     self.assertEqual(client.get("/v1/updates/latest").json()["tag_name"], "v1.2.3")
             finally:
                 app.dependency_overrides.pop(session)
+
+    def test_bad_metadata_preserves_last_release(self):
+        payload = b"fixture"
+        valid = dict(tag_name="v1.0.0", size=len(payload), sha256=hashlib.sha256(payload).hexdigest())
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            sync(root, lambda url: io.BytesIO(payload if url.endswith(".apk") else json.dumps(valid).encode()))
+            manifest = root / "latest.json"
+            before = manifest.read_bytes()
+            for overrides in ({"size": True}, {"size": 0}, {"size": 2**30}, {"sha256": "invalid"}):
+                bad = dict(valid, tag_name="v1.0.1", **overrides)
+                with self.subTest(overrides=overrides), self.assertRaises(ValueError):
+                    sync(root, lambda url: io.BytesIO(json.dumps(bad).encode()))
+                self.assertEqual(manifest.read_bytes(), before)
+                self.assertFalse((root / "v1.0.1.apk").exists())
+            with self.assertRaises(ValueError):
+                sync(root, lambda url: io.BytesIO(b" " * 4097))
+            self.assertEqual(manifest.read_bytes(), before)

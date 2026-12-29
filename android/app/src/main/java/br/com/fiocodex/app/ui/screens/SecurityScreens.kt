@@ -1,7 +1,8 @@
 package br.com.fiocodex.app.ui.screens
 
 import android.os.Build
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -9,10 +10,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -21,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -83,12 +88,16 @@ fun PairingScreen(
                     value = qrRawInput,
                     onValueChange = {
                         qrRawInput = it
-                        qrParseError = null
                         val parsed = parseQr(it)
                         if (parsed != null) {
                             serverUrl = parsed.url
                             pairingCode = parsed.code
                             domainConfirmed = false
+                            qrParseError = null
+                        } else if (it.trim().startsWith("{") && it.trim().endsWith("}")) {
+                            qrParseError = "JSON de QR inválido. Esperado {\"url\":\"https://...\",\"code\":\"...\"}."
+                        } else {
+                            qrParseError = null
                         }
                     },
                     label = { Text("Ou cole o JSON do QR aqui") },
@@ -136,19 +145,28 @@ fun PairingScreen(
                 )
 
                 if (!extractedHost.isNullOrBlank()) {
-                    FioCard(
-                        backgroundColor = if (domainConfirmed) p.okBg else p.warnBg,
-                        borderColor = if (domainConfirmed) p.okBorder else p.warnBorder,
-                        onClick = { domainConfirmed = !domainConfirmed }
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .toggleable(
+                                value = domainConfirmed,
+                                role = Role.Checkbox,
+                                onValueChange = { domainConfirmed = it }
+                            ),
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (domainConfirmed) p.okBg else p.warnBg,
+                        border = BorderStroke(1.dp, if (domainConfirmed) p.okBorder else p.warnBorder)
                     ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(13.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Checkbox(
                                 checked = domainConfirmed,
-                                onCheckedChange = { domainConfirmed = it }
+                                onCheckedChange = null
                             )
                             Text(
                                 text = "Confirmo que o domínio \"$extractedHost\" é meu servidor pessoal confiável.",

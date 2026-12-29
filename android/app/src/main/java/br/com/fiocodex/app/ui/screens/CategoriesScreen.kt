@@ -94,48 +94,9 @@ fun CategoriesScreen(
             }
         }
 
-        if (renamingCategory != null) {
-            item {
-                val target = renamingCategory!!
-                FioCard(borderColor = p.primary) {
-                    Text(
-                        text = "Renomear \"${target.name}\"",
-                        color = p.primary,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    OutlinedTextField(
-                        value = renameText,
-                        onValueChange = { renameText = it },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        FioButton(
-                            text = "Salvar nome",
-                            onClick = {
-                                onUpdateCategory(target.id, renameText.trim(), null, null)
-                                renamingCategory = null
-                            },
-                            enabled = renameText.isNotBlank() && !uiState.isOffline,
-                            modifier = Modifier.weight(1f)
-                        )
-                        FioButton(
-                            text = "Cancelar",
-                            onClick = { renamingCategory = null },
-                            style = FioButtonStyle.SECONDARY,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
-            }
-        }
-
         items(activeCategories, key = { it.id }) { cat ->
-            FioCard {
+            val isRenaming = renamingCategory?.id == cat.id
+            FioCard(borderColor = if (isRenaming) p.primary else null) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -162,34 +123,64 @@ fun CategoriesScreen(
                     )
                 }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    FioButton(
-                        text = if (cat.muted) "Ativar som" else "Silenciar",
-                        onClick = { onUpdateCategory(cat.id, null, !cat.muted, null) },
-                        style = FioButtonStyle.SECONDARY,
-                        enabled = !uiState.isOffline && !uiState.isSubmitting,
-                        modifier = Modifier.weight(1f)
+                if (isRenaming) {
+                    OutlinedTextField(
+                        value = renameText,
+                        onValueChange = { renameText = it },
+                        label = { Text("Novo nome") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
                     )
-                    FioButton(
-                        text = "Renomear",
-                        onClick = {
-                            renamingCategory = cat
-                            renameText = cat.name
-                        },
-                        style = FioButtonStyle.SECONDARY,
-                        enabled = !uiState.isOffline && !uiState.isSubmitting,
-                        modifier = Modifier.weight(1f)
-                    )
-                    FioButton(
-                        text = "Arquivar",
-                        onClick = { onUpdateCategory(cat.id, null, null, true) },
-                        style = FioButtonStyle.GHOST_DANGER,
-                        enabled = !uiState.isOffline && !uiState.isSubmitting,
-                        modifier = Modifier.weight(1f)
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FioButton(
+                            text = "Salvar nome",
+                            onClick = {
+                                onUpdateCategory(cat.id, renameText.trim(), null, null)
+                                renamingCategory = null
+                            },
+                            enabled = renameText.isNotBlank() && !uiState.isOffline && !uiState.isSubmitting,
+                            modifier = Modifier.weight(1f)
+                        )
+                        FioButton(
+                            text = "Cancelar",
+                            onClick = { renamingCategory = null },
+                            style = FioButtonStyle.SECONDARY,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        FioButton(
+                            text = if (cat.muted) "Ativar som" else "Silenciar",
+                            onClick = { onUpdateCategory(cat.id, null, !cat.muted, null) },
+                            style = FioButtonStyle.SECONDARY,
+                            enabled = !uiState.isOffline && !uiState.isSubmitting,
+                            modifier = Modifier.weight(1f)
+                        )
+                        FioButton(
+                            text = "Renomear",
+                            onClick = {
+                                renamingCategory = cat
+                                renameText = cat.name
+                            },
+                            style = FioButtonStyle.SECONDARY,
+                            enabled = !uiState.isOffline && !uiState.isSubmitting,
+                            modifier = Modifier.weight(1f)
+                        )
+                        FioButton(
+                            text = "Arquivar",
+                            onClick = { onUpdateCategory(cat.id, null, null, true) },
+                            style = FioButtonStyle.GHOST_DANGER,
+                            enabled = !uiState.isOffline && !uiState.isSubmitting,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
             }
         }
