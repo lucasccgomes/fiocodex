@@ -15,8 +15,8 @@ android {
         applicationId = "br.com.fiocodex.app"
         minSdk = 28
         targetSdk = 36
-        versionCode = 24
-        versionName = "0.2.13"
+        versionCode = 26
+        versionName = "0.2.15"
         buildConfigField("boolean", "PERSONAL_ICONS", "false")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

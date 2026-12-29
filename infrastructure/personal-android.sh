@@ -28,7 +28,7 @@ b=s.index('        </activity>',a)
 intent=s[a:b]
 aliases=[]
 for name,i in [('Happy',0),('Attention',4),('Sleep',5),('Surprise',6),('Celebrate',3)]:
-    aliases.append(f'''        <activity-alias android:name=".Launcher{name}" android:targetActivity=".MainActivity"
+    aliases.append(f'''        <activity-alias android:name=".Launcher{name}" android:targetActivity=".LauncherEntryActivity"
             android:enabled="{str(i==0).lower()}" android:exported="true"
             android:icon="@drawable/pose_{i}" android:roundIcon="@drawable/pose_{i}" android:label="@string/app_name">
 {intent}        </activity-alias>''')

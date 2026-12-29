@@ -91,3 +91,9 @@ O serviço de alertas consulta a versão ao conectar ou reconectar e trata o eve
 O WorkManager mantém uma verificação de reserva com intervalo de uma hora, sujeita às restrições do Android. Após a substituição do pacote, o app agenda a verificação novamente e tenta restaurar os alertas se o usuário os deixou ativos. O Android pode exigir confirmação ou recusar a instalação. Não desative o Play Protect. A versão instalada e o instalador devem ser conferidos no aparelho.
 
 Desde a versão 0.2.13, verificações coincidentes aguardam a conclusão da consulta anterior e conferem a sessão de instalação antes de agir. A espera local não consome tentativas de rede.
+
+### Estabilidade da mascote e das atualizações
+
+Na edição pessoal, cada atalho da mascote abre uma atividade transitória sem interface. A tela real pertence sempre a MainActivity. Assim o Android pode desativar o atalho anterior sem encerrar a tarefa em uso. Para validar, abra o app pelo ícone, inicie **Testar cinco expressões** e confira que a mesma tela continua aberta durante o minuto inteiro.
+
+O atualizador pode consultar e baixar versões enquanto o app está aberto. A entrega de uma nova sessão de instalação ao Android aguarda a saída das telas e uma margem de 30 segundos. Uma instalação já entregue ao sistema pode terminar depois de uma reabertura. Os builds privados devem usar o preparador atualizado no servidor.

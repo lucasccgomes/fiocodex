@@ -47,6 +47,7 @@ import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 object AppUpdates {
+    internal val installGate = InstallGate { android.os.SystemClock.elapsedRealtime() }
     internal const val RELEASES_LATEST_URL =
         "https://github.com/lucasccgomes/fiocodex/releases/latest/download/fiocodex-update.json"
     internal const val MAX_APK_BYTES = 150L * 1024L * 1024L
@@ -223,6 +224,7 @@ object AppUpdates {
     }
 
     internal fun commitUpdateSession(context: Context, apkFile: File, versionCode: Long): Boolean {
+        if (!installGate.canSubmit()) return false
         val installer = context.packageManager.packageInstaller
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
@@ -293,6 +295,8 @@ object AppUpdates {
                 pendingIntentFlags
             )
 
+            // The user may have opened the app while we streamed the APK.
+            if (!installGate.canSubmit()) throw IOException("App em uso")
             prefs.edit().putLong(KEY_SESSION_COMMITTED_AT, System.currentTimeMillis()).apply()
             scheduleInstallFollowUp(context)
             opened.commit(statusIntent.intentSender)

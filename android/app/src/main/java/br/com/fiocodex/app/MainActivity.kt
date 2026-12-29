@@ -28,6 +28,7 @@ class MainActivity : FragmentActivity() {
     }
 
     override fun onStart() {
+        br.com.fiocodex.app.update.AppUpdates.installGate.started()
         super.onStart()
         br.com.fiocodex.app.update.AppUpdates.schedule(applicationContext)
         ApprovalService.startIfEligible(this)
@@ -37,5 +38,6 @@ class MainActivity : FragmentActivity() {
     override fun onStop() {
         super.onStop()
         viewModel.stopRealtimeSync()
+        br.com.fiocodex.app.update.AppUpdates.installGate.stopped()
     }
 }
