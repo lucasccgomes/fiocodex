@@ -200,10 +200,26 @@ class TestAPI(unittest.TestCase):
             self.assertEqual(self.post("/v1/pause", {"paused": True}).status_code, 200)
             self.assertEqual(ws.receive_json(), {"type": "refresh"})
 
+    def test_panel(self):
+        from panel import Snapshot, update
+        from main import usage
+        with db() as c:
+            data = Snapshot(quotas={"Claude": (100, None), "OpenRouter": (0.5, None)},
+                            day="2026-01-01", counts=(1, 2))
+            update(c, data)
+            models = {m["name"]: m for m in usage(c)}
+            self.assertEqual(models["Claude"]["quota_percent"], 100)
+            self.assertIsNone(models["Claude"]["calls_today"])
+            self.assertEqual(models["Opus"]["status"], "exhausted")
+            self.assertEqual(models["OpenRouter"]["quota_percent"], 0.5)
+            c.execute("update panel_quotas set updated_at=now()-interval '4 minutes'")
+            self.assertIsNone(next(m for m in usage(c) if m["name"] == "Claude")["quota_percent"])
+            c.rollback()
+
     def test_measured_totals(self):
         with db() as c:
             c.execute("delete from router_totals")
-            c.execute("insert into router_totals values(current_date,3,75)")
+            c.execute("insert into router_totals values((now() at time zone 'America/Sao_Paulo')::date,3,75)")
         items = self.http.get("/v1/state", headers=self.headers).json()["models"]
         router = next(m for m in items if m["name"] == "OpenRouter")
         self.assertEqual((router["calls_today"], router["tokens_month"]), (3, 75))

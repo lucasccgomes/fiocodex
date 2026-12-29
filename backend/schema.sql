@@ -18,3 +18,9 @@ create table if not exists attachments (
     data bytea not null check (octet_length(data) between 1 and 8388608)
 );
 create table if not exists preview_refs(ref text primary key, item_id uuid unique not null references items);
+create table if not exists panel_quotas (
+    model text primary key,
+    quota_percent double precision not null check(quota_percent between 0 and 100),
+    reset_at timestamptz,
+    updated_at timestamptz not null default now()
+);

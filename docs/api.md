@@ -19,3 +19,9 @@ Contrato do piloto. Base HTTPS, sem barra final. JSON UTF-8. Exceto saúde e par
 O operador executa `docker compose exec -T api python -B preview.py` no servidor com JSON pela entrada padrão. Informe `reference` única por envio, `title`, `body`, `subcategory`, `target` e `images` com 1 a 10 arquivos PNG ou JPEG em Base64, até 8 MiB cada. Uma referência repetida cancela a transação. O destino reservado `TESTE · Sem publicação` bloqueia aprovação, inclusive com consentimento público. O importador não publica.
 
 GET /v1/images/{sha256} exige sessão de aparelho pareado. Os bytes ficam no banco privado e o servidor verifica o conteúdo na leitura e na aprovação. O Android confere o SHA-256 antes de exibir a imagem inteira. Cada edição precisa de uma nova revisão. O aviso na tela bloqueada não inclui as imagens. Não armazene entradas de produção no Git.
+
+### Consumo da barra do Linux
+
+A integração opcional em `infrastructure/panel_snapshot.py` recebe do indicador local as janelas do Codex, de Claude e Gemini, o limite diário do OpenRouter e os totais locais de chamadas e tokens. No ciclo de atualização do indicador, chame `save(codex, groups, quota, counts)` com as janelas no formato `(nome, percentual usado, "dd/mm às HH:MM")`. Claude e Opus compartilham a mesma cota. A maior porcentagem usada entre as janelas representa cada conta.
+
+Execute o módulo local a cada minuto e encaminhe a saída por SSH para `docker compose exec -T api python -B panel.py` no servidor. Apenas números e datas agregados são transferidos. A leitura local expira após 100 segundos e a do servidor após três minutos. A medição própria do servidor volta a valer quando disponível. O dia dos totais do OpenRouter segue o horário de São Paulo. A cota da conta e os contadores locais têm abrangências diferentes. Contadores desconhecidos retornam null.

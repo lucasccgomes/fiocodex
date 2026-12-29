@@ -473,16 +473,25 @@ def usage(c):
             "select * from providers where updated_at>now()-interval '10 minutes'"
         )
     }
+    for row in c.execute("""select * from panel_quotas
+            where updated_at > now() - interval '3 minutes'
+            and (reset_at is null or reset_at > now())"""):
+        row["status"] = "exhausted" if row["quota_percent"] >= 100 else "available"
+        providers[row["model"]] = row
+        if row["model"] == "Claude":
+            providers["Opus"] = row
     totals = c.execute("""select model, project, count(*) calls,
         case when count(tokens)=count(*) then sum(tokens) end tokens,
         count(*) filter(where created_at>=current_date) daily,
         case when count(*) filter(where created_at>=current_date and tokens is null)=0
           then sum(tokens) filter(where created_at>=current_date) end daily_tokens
         from usage where created_at>=date_trunc('month',now()) group by model,project""").fetchall()
-    external = c.execute("""select sum(calls) calls, sum(tokens) tokens,
-        sum(calls) filter(where day=current_date) daily,
-        sum(tokens) filter(where day=current_date) daily_tokens
-        from router_totals where day between date_trunc('month',current_date)::date and current_date""").fetchone()
+    external = c.execute("""with local_day as (
+        select (now() at time zone 'America/Sao_Paulo')::date as today)
+        select sum(calls) calls, sum(tokens) tokens,
+        sum(calls) filter(where day=today) daily,
+        sum(tokens) filter(where day=today) daily_tokens
+        from router_totals cross join local_day where day between date_trunc('month',today)::date and today""").fetchone()
     result = []
     for m in MODELS:
         rows = [r for r in totals if r["model"] == m]
@@ -498,8 +507,8 @@ def usage(c):
             {
                 "name": m,
                 "status": p.get("status", "unknown"),
-                "calls_today": total("daily") or 0,
-                "calls_month": total("calls") or 0,
+                "calls_today": total("daily"),
+                "calls_month": total("calls"),
                 "tokens_today": total("daily_tokens"),
                 "tokens_month": total("tokens"),
                 "projects": [
