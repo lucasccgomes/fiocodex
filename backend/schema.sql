@@ -26,3 +26,11 @@ create table if not exists panel_quotas (
 );
 alter table panel_quotas add column if not exists free_used bigint;
 alter table panel_quotas add column if not exists free_limit bigint;
+create table if not exists deliveries (
+ ref text primary key, item_id uuid unique not null references items,
+ kind text not null, starts timestamptz not null, expires timestamptz not null,
+ reserved_at timestamptz, result text, check (starts < expires)
+);
+create table if not exists delivery_settings (
+ id integer primary key check(id=1), project text not null
+);

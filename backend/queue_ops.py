@@ -8,15 +8,20 @@ from main import Proposal, db, log, propose
 
 
 def claim(c):
+    from delivery import expire
+
+    expire(c)
     if c.execute("select paused from config for share").fetchone()["paused"]:
         return
-    row = c.execute("""select j.id,j.item_id,j.kind,i.version,i.title,i.category,i.subcategory,v.content
+    row = c.execute(
+        """select j.id,j.item_id,j.kind,i.version,i.title,i.category,i.subcategory,v.content
         from jobs j join items i on i.id=j.item_id and i.version=j.version
         join versions v on v.item_id=i.id and v.version=i.version
         where j.status='queued' and j.kind in ('request','revise') and i.model='Codex'
         and i.status in ('request','changes') and v.content->>'action' in ('chat','publish','plan')
         and v.content->'media'='[]'::jsonb
-        order by i.updated_at limit 1 for update of i,j skip locked""").fetchone()
+        order by i.updated_at limit 1 for update of i,j skip locked"""
+    ).fetchone()
     if row:
         row["messages"] = c.execute(
             "select body,author from messages where item_id=%s order by created_at desc limit 8",
@@ -45,6 +50,26 @@ def finish(c, job_id, result):
             "update items set status='uncertain',updated_at=now() where id=%s", (item,)
         )
         log(c, "uncertain", item, row["version"])
+        return
+    if row["category"] == "Conversas":
+        if row["version"] == 1:
+            c.execute(
+                "insert into messages(item_id,author,body) values(%s,'Você',%s)",
+                (item, row["content"]["body"]),
+            )
+        c.execute(
+            "insert into messages(item_id,author,body) values(%s,'Codex',%s)",
+            (item, result["body"]),
+        )
+        c.execute("update jobs set status='done' where id=%s", (job_id,))
+        c.execute(
+            "update items set status='done',updated_at=now() where id=%s", (item,)
+        )
+        c.execute(
+            "insert into usage(model,project,tokens) values('Codex',%s,%s)",
+            (row["category"], result.get("tokens")),
+        )
+        log(c, "reply", item, row["version"])
         return
     editorial = row["category"] == "LinkedIn"
     content = row["content"]

@@ -68,19 +68,25 @@ class TestAPI(unittest.TestCase):
 
     def test_alerts(self):
         self.assertEqual(self.http.get("/v1/alerts").status_code, 401)
+
         def pending():
             response = self.http.get("/v1/alerts", headers=self.headers)
             self.assertEqual(set(response.json()), {"pending"})
             return response.json()["pending"]
+
         key = self.id + ":2"
         self.assertIn(key, pending())
         with db() as c:
-            c.execute("update categories set muted=true where parent='LinkedIn' and name='Syncra Web'")
+            c.execute(
+                "update categories set muted=true where parent='LinkedIn' and name='Syncra Web'"
+            )
         try:
             self.assertNotIn(key, pending())
         finally:
             with db() as c:
-                c.execute("update categories set muted=false where parent='LinkedIn' and name='Syncra Web'")
+                c.execute(
+                    "update categories set muted=false where parent='LinkedIn' and name='Syncra Web'"
+                )
         self.assertIn(key, pending())
         self.post(self.url, {**self.data, "decision": "reject"})
         self.assertNotIn(key, pending())
@@ -156,6 +162,7 @@ class TestAPI(unittest.TestCase):
 
     def test_private_images(self):
         from main import store_image
+
         data = b"\x89PNG\r\n\x1a\nexample"
         with db() as c:
             ref = store_image(c, data)
@@ -163,19 +170,167 @@ class TestAPI(unittest.TestCase):
         self.assertEqual(self.http.get(path).status_code, 401)
         self.assertEqual(self.http.get(path, headers=self.headers).content, data)
         missing = "fio:sha256:" + "0" * 64
-        self.assertEqual(self.post(self.url, self.publish(3, [missing])).status_code, 404)
+        self.assertEqual(
+            self.post(self.url, self.publish(3, [missing])).status_code, 404
+        )
         self.assertEqual(self.post(self.url, self.publish(4, [ref])).status_code, 200)
 
     def test_dry_run(self):
         from preview import submit
         import base64
+
         with db() as c:
-            result = submit(c, dict(reference=str(uuid4()), subcategory="Dia a Dia",
-                title="Teste", body="Texto", target="TESTE · Sem publicação",
-                images=[base64.b64encode(b"\xff\xd8\xffexample").decode()]))
+            result = submit(
+                c,
+                dict(
+                    reference=str(uuid4()),
+                    subcategory="Dia a Dia",
+                    title="Teste",
+                    body="Texto",
+                    target="TESTE · Sem publicação",
+                    images=[base64.b64encode(b"\xff\xd8\xffexample").decode()],
+                ),
+            )
         payload = dict(self.data, digest=result["digest"])
         url = "/v1/items/" + result["id"] + "/decision"
         self.assertEqual(self.post(url, payload).status_code, 409)
+
+    def test_delivery(self):
+        from delivery import run, setup
+
+        ref = "OP-" + str(uuid4())
+        send = dict(
+            op="send", ref=ref, kind="project", title="Exemplo", body="Uma proposta"
+        )
+        with db() as c:
+            setup(c)
+            c.execute("update config set paused=false")
+            r = run(c, send)
+            i = c.execute(
+                "select item_id from deliveries where ref=%s", (ref,)
+            ).fetchone()["item_id"]
+            with self.assertRaises(ValueError):
+                run(c, send)
+            with self.assertRaises(ValueError):
+                run(c, dict(op="reserve", ref=ref, digest=r["digest"]))
+        url = f"/v1/items/{i}/decision"
+        self.assertEqual(
+            self.post(
+                url,
+                dict(
+                    self.data, digest=r["digest"], decision="revise", comment="Resumir"
+                ),
+            ).status_code,
+            200,
+        )
+        with db() as c:
+            self.assertFalse(
+                c.execute(
+                    "select 1 from jobs where item_id=%s and status='queued'", (i,)
+                ).fetchone()
+            )
+            r2 = run(c, dict(send, body="Resumo", previous=r["digest"]))
+        decision = dict(
+            self.data, version=3, digest=r2["digest"], request_id=str(uuid4())
+        )
+        self.assertEqual(self.post(url, decision).status_code, 200)
+        with db() as c:
+            with self.assertRaises(ValueError):
+                run(c, dict(op="reserve", ref=ref, digest=r["digest"]))
+            args = dict(op="reserve", ref=ref, digest=r2["digest"])
+            self.assertEqual(run(c, dict(args, op="read"))["content"]["body"], "Resumo")
+            self.assertTrue(run(c, args)["reserved"])
+            with self.assertRaises(ValueError):
+                run(c, args)
+            self.assertTrue(run(c, dict(args, op="complete", result="OK"))["done"])
+
+    def test_direct_chat(self):
+        from queue_ops import claim, finish
+        from delivery import setup
+
+        with db() as c:
+            setup(c)
+            c.execute("update config set paused=false")
+            c.execute("update jobs set status='done' where status='queued'")
+        i = self.post(
+            "/v1/items",
+            dict(
+                category="Conversas",
+                subcategory="Codex",
+                title="Dúvida",
+                body="Olá",
+                model="Codex",
+            ),
+        ).json()["id"]
+        url = f"/v1/items/{i}/messages"
+        self.assertEqual(self.post(url, {"body": "cedo"}).status_code, 409)
+        with db() as c:
+            finish(c, claim(c)["id"], {"body": "Oi!"})
+        self.assertEqual(self.post(url, {"body": "Outra dúvida"}).status_code, 200)
+        with db() as c:
+            task = claim(c)
+            self.assertEqual(task["messages"][-1]["body"], "Outra dúvida")
+            finish(c, task["id"], {"body": "Resposta"})
+            self.assertEqual(
+                c.execute("select status from items where id=%s", (i,)).fetchone()[
+                    "status"
+                ],
+                "done",
+            )
+
+    def test_delivery_cancel_and_expire(self):
+        from delivery import run, setup
+
+        with db() as c:
+            setup(c)
+            for kind in ("reminder", "profile", "project"):
+                ref = str(uuid4())
+                r = run(
+                    c,
+                    dict(op="send", ref=ref, title="Exemplo", kind=kind, body="Texto"),
+                )
+                self.assertEqual(r["status"], "pending")
+                if kind == "profile":
+                    c.execute(
+                        "update deliveries set starts=now()-interval '2 days',expires=now()-interval '1 day' where ref=%s",
+                        (ref,),
+                    )
+                    self.assertEqual(
+                        run(c, dict(op="status", ref=ref))["status"], "expired"
+                    )
+            i = c.execute(
+                "select item_id from deliveries where ref=%s", (ref,)
+            ).fetchone()["item_id"]
+        self.assertEqual(
+            self.post(f"/v1/items/{i}/messages", dict(body="CANCELAR")).status_code, 200
+        )
+        with db() as c:
+            self.assertEqual(run(c, dict(op="status", ref=ref))["status"], "cancelled")
+            with self.assertRaises(ValueError):
+                run(c, dict(op="reserve", ref=ref, digest=r["digest"]))
+
+    def test_daily_deadline(self):
+        from delivery import run, setup
+        import datetime as dt
+        from unittest.mock import patch
+
+        clock = dt.datetime(2032, 2, 1, 9, tzinfo=dt.UTC)
+        with db() as c:
+            setup(c)
+            with patch("delivery.dt.datetime", wraps=dt.datetime) as fake:
+                fake.now.return_value = clock
+                for hour in ("09", "13", "19"):
+                    ref = "LI-2032-02-01-" + hour
+                    r = run(
+                        c,
+                        dict(
+                            op="send", ref=ref, kind="daily", title="Post", body="Texto"
+                        ),
+                    )
+                    self.assertEqual(r["starts"].astimezone(dt.UTC).hour, int(hour) + 3)
+                    with self.assertRaises(ValueError):
+                        run(c, dict(op="reserve", ref=ref, digest=r["digest"]))
+            c.rollback()
 
     def test_media(self):
         self.assertEqual(
@@ -203,9 +358,11 @@ class TestAPI(unittest.TestCase):
     def test_server_meter(self):
         from panel import Snapshot, update
         from main import usage
+
         with db() as c:
-            data = Snapshot(quotas={"OpenRouter": (7.5, None)},
-                            day="2026-01-01", account=(75, 1000))
+            data = Snapshot(
+                quotas={"OpenRouter": (7.5, None)}, day="2026-01-01", account=(75, 1000)
+            )
             update(c, data)
             rows = usage(c)
             router = next(m for m in rows if m["name"] == "OpenRouter")
@@ -217,9 +374,13 @@ class TestAPI(unittest.TestCase):
     def test_panel(self):
         from panel import Snapshot, update
         from main import usage
+
         with db() as c:
-            data = Snapshot(quotas={"Claude": (100, None), "OpenRouter": (0.5, None)},
-                            day="2026-01-01", counts=(1, 2))
+            data = Snapshot(
+                quotas={"Claude": (100, None), "OpenRouter": (0.5, None)},
+                day="2026-01-01",
+                counts=(1, 2),
+            )
             update(c, data)
             models = {m["name"]: m for m in usage(c)}
             self.assertEqual(models["Claude"]["quota_percent"], 100)
@@ -227,13 +388,17 @@ class TestAPI(unittest.TestCase):
             self.assertEqual(models["Opus"]["status"], "exhausted")
             self.assertEqual(models["OpenRouter"]["quota_percent"], 0.5)
             c.execute("update panel_quotas set updated_at=now()-interval '4 minutes'")
-            self.assertIsNone(next(m for m in usage(c) if m["name"] == "Claude")["quota_percent"])
+            self.assertIsNone(
+                next(m for m in usage(c) if m["name"] == "Claude")["quota_percent"]
+            )
             c.rollback()
 
     def test_measured_totals(self):
         with db() as c:
             c.execute("delete from router_totals")
-            c.execute("insert into router_totals values((now() at time zone 'America/Sao_Paulo')::date,3,75)")
+            c.execute(
+                "insert into router_totals values((now() at time zone 'America/Sao_Paulo')::date,3,75)"
+            )
         items = self.http.get("/v1/state", headers=self.headers).json()["models"]
         router = next(m for m in items if m["name"] == "OpenRouter")
         self.assertEqual((router["calls_today"], router["tokens_month"]), (3, 75))
@@ -293,8 +458,12 @@ class TestAPI(unittest.TestCase):
         state = self.http.get("/v1/state", headers=self.headers).json()
         item = next(row for row in state["items"] if row["id"] == self.id)
         self.assertEqual(item["body"], "Texto curto")
-        final = dict(self.data, request_id=str(uuid4()), version=3, digest=item["digest"])
-        self.assertEqual(self.post(self.url, dict(final, public_consent=False)).status_code, 403)
+        final = dict(
+            self.data, request_id=str(uuid4()), version=3, digest=item["digest"]
+        )
+        self.assertEqual(
+            self.post(self.url, dict(final, public_consent=False)).status_code, 403
+        )
         self.assertEqual(self.post(self.url, final).status_code, 200)
         self.assertTrue(self.post(self.url, final).json()["replay"])
         self.assertNotIn(self.id + ":3", pending())

@@ -97,7 +97,11 @@ class Proposal(Message):
     diff: str = Field("", max_length=50000)
     media: list[
         Annotated[
-            str, StringConstraints(pattern=r"^(https://[^\s@?#]+|fio:sha256:[0-9a-f]{64})$", max_length=1000)
+            str,
+            StringConstraints(
+                pattern=r"^(https://[^\s@?#]+|fio:sha256:[0-9a-f]{64})$",
+                max_length=1000,
+            ),
         ]
     ] = Field(default_factory=list, max_length=10)
 
@@ -197,18 +201,23 @@ def session(authorization: str = Header("")):
 
 Session = Annotated[tuple, Depends(session)]
 
+
 def store_image(c, data):
     if not 0 < len(data) <= 8388608 or not data.startswith(
         (b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff")
     ):
         raise ValueError("Use PNG ou JPEG até 8 MiB")
     digest = hashlib.sha256(data).hexdigest()
-    c.execute("insert into attachments values (%s,%s) on conflict do nothing", (digest, data))
+    c.execute(
+        "insert into attachments values (%s,%s) on conflict do nothing", (digest, data)
+    )
     return "fio:sha256:" + digest
 
 
 def verified_image(c, digest):
-    row = c.execute("select data from attachments where digest=%s", (digest,)).fetchone()
+    row = c.execute(
+        "select data from attachments where digest=%s", (digest,)
+    ).fetchone()
     if not row or hashlib.sha256(row["data"]).hexdigest() != digest:
         raise HTTPException(404, "Anexo indisponível")
     return row["data"]
@@ -218,8 +227,9 @@ def verified_image(c, digest):
 def image(digest: str, s: Session):
     data = verified_image(s[0], digest)
     mime = "image/png" if data.startswith(b"\x89PNG") else "image/jpeg"
-    return Response(data, media_type=mime, headers={"X-Content-Type-Options": "nosniff"})
-
+    return Response(
+        data, media_type=mime, headers={"X-Content-Type-Options": "nosniff"}
+    )
 
 
 def release_info():
@@ -242,7 +252,9 @@ def release_file(tag: str, s: Session):
     if not TAG.fullmatch(tag) or not (RELEASES / f"{tag}.apk").is_file():
         raise HTTPException(404)
     print("Serving paired APK", tag, flush=True)
-    return FileResponse(RELEASES / f"{tag}.apk", media_type="application/vnd.android.package-archive")
+    return FileResponse(
+        RELEASES / f"{tag}.apk", media_type="application/vnd.android.package-archive"
+    )
 
 
 @app.post("/v1/pair")
@@ -349,6 +361,8 @@ def version(c, id, v, content):
 @app.post("/v1/items")
 def create(data: Item, s: Session):
     c, _ = s
+    if data.category == "Conversas" and data.model != "Codex":
+        raise HTTPException(422, "Selecione Codex para a conversa direta")
     if data.model not in MODELS:
         raise HTTPException(422, "Modelo desconhecido")
     for parent, name in [("", data.category), (data.category, data.subcategory)]:
@@ -375,13 +389,46 @@ def create(data: Item, s: Session):
 @app.post("/v1/items/{id}/messages")
 def message(id: UUID, data: Message, s: Session):
     c, _ = s
-    it = c.execute("select version from items where id=%s", (id,)).fetchone()
+    it = c.execute("select * from items where id=%s for update", (id,)).fetchone()
     if not it:
         raise HTTPException(404)
     c.execute(
         "insert into messages(item_id,body,author) values(%s,%s,'Você')",
         (id, data.body),
     )
+    if it["category"] == "Conversas" and it["model"] == "Codex":
+        if it["status"] not in ("done", "uncertain"):
+            raise HTTPException(409, "Aguarde a resposta anterior")
+        v = it["version"] + 1
+        version(
+            c,
+            id,
+            v,
+            Proposal(body=data.body, action="chat", target="Codex").model_dump(),
+        )
+        c.execute(
+            "update items set status='request', version=%s, updated_at=now() where id=%s",
+            (v, id),
+        )
+        c.execute(
+            "insert into jobs(item_id,version,kind) values(%s,%s,'request')", (id, v)
+        )
+    elif (
+        it["status"] in ("pending", "approved", "changes")
+        and data.body.casefold() == "cancelar"
+    ):
+        if c.execute(
+            "select 1 from deliveries where item_id=%s and reserved_at is null", (id,)
+        ).fetchone():
+            c.execute(
+                "update items set status='cancelled',updated_at=now() where id=%s",
+                (id,),
+            )
+            c.execute(
+                "update jobs set status='done' where item_id=%s and status='queued'",
+                (id,),
+            )
+            log(c, "cancelled", id, it["version"])
     log(c, "message", id, it["version"])
     return {"ok": True}
 
@@ -438,6 +485,11 @@ def decide(id: UUID, data: Decision, s: Session):
         or row["digest"] != data.digest
     ):
         raise HTTPException(409, "Recarregue a versão atual")
+    if c.execute(
+        "select 1 from deliveries where item_id=%s and (expires<=now() or (kind='daily' and starts<=now()))",
+        (id,),
+    ).fetchone():
+        raise HTTPException(409, "Prazo encerrado")
     if data.decision == "approve":
         if row["content"]["action"] == "publish" and not data.public_consent:
             raise HTTPException(403, "Confirme a publicação pública desta versão")
@@ -460,7 +512,10 @@ def decide(id: UUID, data: Decision, s: Session):
             "insert into messages(item_id,body,author) values(%s,%s,'Você')",
             (id, data.comment),
         )
-    if data.decision != "reject":
+    if (
+        data.decision != "reject"
+        and not c.execute("select 1 from deliveries where item_id=%s", (id,)).fetchone()
+    ):
         c.execute(
             "insert into jobs(item_id,version,kind) values(%s,%s,%s)",
             (id, data.version, data.decision),
@@ -476,25 +531,31 @@ def usage(c):
             "select * from providers where updated_at>now()-interval '10 minutes'"
         )
     }
-    for row in c.execute("""select * from panel_quotas
+    for row in c.execute(
+        """select * from panel_quotas
             where updated_at > now() - interval '3 minutes'
-            and (reset_at is null or reset_at > now())"""):
+            and (reset_at is null or reset_at > now())"""
+    ):
         row["status"] = "exhausted" if row["quota_percent"] >= 100 else "available"
         providers[row["model"]] = row
         if row["model"] == "Claude":
             providers["Opus"] = row
-    totals = c.execute("""select model, project, count(*) calls,
+    totals = c.execute(
+        """select model, project, count(*) calls,
         case when count(tokens)=count(*) then sum(tokens) end tokens,
         count(*) filter(where created_at>=current_date) daily,
         case when count(*) filter(where created_at>=current_date and tokens is null)=0
           then sum(tokens) filter(where created_at>=current_date) end daily_tokens
-        from usage where created_at>=date_trunc('month',now()) group by model,project""").fetchall()
-    external = c.execute("""with local_day as (
+        from usage where created_at>=date_trunc('month',now()) group by model,project"""
+    ).fetchall()
+    external = c.execute(
+        """with local_day as (
         select (now() at time zone 'America/Sao_Paulo')::date as today)
         select sum(calls) calls, sum(tokens) tokens,
         sum(calls) filter(where day=today) daily,
         sum(tokens) filter(where day=today) daily_tokens
-        from router_totals cross join local_day where day between date_trunc('month',today)::date and today""").fetchone()
+        from router_totals cross join local_day where day between date_trunc('month',today)::date and today"""
+    ).fetchone()
     result = []
     for m in MODELS:
         rows = [r for r in totals if r["model"] == m]
@@ -535,10 +596,12 @@ def usage(c):
 @app.get("/v1/state")
 def state(s: Session):
     c, dev = s
-    items = c.execute("""select i.*,v.digest,v.content,prev.content->>'body' previous_body
+    items = c.execute(
+        """select i.*,v.digest,v.content,prev.content->>'body' previous_body
         from items i join versions v on i.id=v.item_id and i.version=v.version
         left join versions prev on prev.item_id=i.id and prev.version=i.version-1
-        order by updated_at desc limit 200""").fetchall()
+        order by updated_at desc limit 200"""
+    ).fetchall()
     for item in items:
         item.update(item.pop("content"))
     return {
@@ -547,7 +610,7 @@ def state(s: Session):
             "select * from categories order by parent,name"
         ).fetchall(),
         "messages": c.execute(
-            "select * from messages order by created_at desc limit 500"
+            "select * from (select * from messages order by created_at desc limit 500) recent order by created_at"
         ).fetchall(),
         "events": c.execute(
             "select id,item_id,kind,version,created_at from events order by seq desc limit 250"
@@ -617,12 +680,18 @@ async def changes(ws: WebSocket):
 
 @app.get("/v1/alerts")
 def alerts(s: Session):
-    rows = s[0].execute("""
+    rows = (
+        s[0]
+        .execute(
+            """
         select i.id, i.version from items i
         where i.status='pending' and not exists (
           select 1 from categories c where (c.archived or c.muted)
           and ((c.parent='' and c.name=i.category)
             or (c.parent=i.category and c.name=i.subcategory))
         ) order by i.updated_at desc limit 500
-    """).fetchall()
+    """
+        )
+        .fetchall()
+    )
     return {"pending": [f"{r['id']}:{r['version']}" for r in rows]}
