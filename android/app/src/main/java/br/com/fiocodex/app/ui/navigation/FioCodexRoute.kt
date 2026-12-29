@@ -6,7 +6,7 @@ sealed interface FioCodexRoute {
     data object Home : FioCodexRoute
     data object History : FioCodexRoute
     data object Categories : FioCodexRoute
-    data class NewRequest(val initialCategory: String = "LinkedIn", val initialSubcategory: String = "Syncra Web") : FioCodexRoute
+    data class NewRequest(val initialCategory: String = "LinkedIn", val initialSubcategory: String = "Syncra Web", val initialModel: String? = null) : FioCodexRoute
     data object AlertsSettings : FioCodexRoute
 
     data object LinkedInHub : FioCodexRoute

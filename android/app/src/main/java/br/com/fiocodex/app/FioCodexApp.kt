@@ -287,6 +287,7 @@ fun FioCodexApp(
                         uiState = uiState,
                         initialCategory = currentRoute.initialCategory,
                         initialSubcategory = currentRoute.initialSubcategory,
+                        initialModel = currentRoute.initialModel,
                         onSubmit = { cat, sub, title, body, model ->
                             viewModel.createRequest(cat, sub, title, body, model) {
                                 popBack()
@@ -377,7 +378,7 @@ fun FioCodexApp(
                         uiState = uiState,
                         onOpenProject = { proj -> navigate(FioCodexRoute.ProjectDetail(proj)) },
                         onOpenGitGates = { navigate(FioCodexRoute.GitGates(null, false)) },
-                        onOpenNewRequest = { navigate(FioCodexRoute.NewRequest("Projetos", "FioCodex Android")) }
+                        onOpenNewRequest = { navigate(FioCodexRoute.NewRequest("Projetos", "")) }
                     )
 
                     is FioCodexRoute.ProjectDetail -> ProjectDetailScreen(
@@ -426,7 +427,7 @@ fun FioCodexApp(
 
                     FioCodexRoute.AiConsumption -> AiConsumptionScreen(
                         uiState = uiState,
-                        onSelectModelForRequest = { navigate(FioCodexRoute.NewRequest()) }
+                        onSelectModelForRequest = { navigate(FioCodexRoute.NewRequest(initialModel = it)) }
                     )
 
                     FioCodexRoute.Server -> ServerScreen(

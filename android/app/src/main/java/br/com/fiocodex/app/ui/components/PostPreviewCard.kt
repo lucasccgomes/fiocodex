@@ -109,7 +109,9 @@ fun PostPreviewCard(
                                 fontWeight = FontWeight.Bold
                             )
                             SubcomposeAsyncImage(
-                                model = mediaUrl,
+                                model = if (mediaUrl.startsWith("https://demo.codex.local.example/media/")) {
+                                    br.com.fiocodex.app.R.drawable.ic_launcher
+                                } else mediaUrl,
                                 contentDescription = "Mídia anexa ${idx + 1}",
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier

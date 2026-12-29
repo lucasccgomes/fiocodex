@@ -29,7 +29,7 @@ import br.com.fiocodex.app.ui.theme.FioTheme
 @Composable
 fun AiConsumptionScreen(
     uiState: FioCodexUiState,
-    onSelectModelForRequest: () -> Unit
+    onSelectModelForRequest: (String) -> Unit
 ) {
     val p = FioTheme.palette
     var mode by remember { mutableStateOf("Hoje") }
@@ -80,7 +80,7 @@ fun AiConsumptionScreen(
             }
         } else {
             items(models, key = { it.name }) { model ->
-                ModelUsageCard(model = model, mode = mode, onClick = onSelectModelForRequest)
+                ModelUsageCard(model = model, mode = mode, onClick = { onSelectModelForRequest(model.name) })
             }
         }
     }
@@ -94,14 +94,15 @@ private fun ModelUsageCard(
 ) {
     val p = FioTheme.palette
     val (stLabel, stCol, stBg) = when (model.status.lowercase()) {
-        "active", "ok" -> Triple("Ativo", p.ok, p.okBg)
+        "active", "ok", "available" -> Triple("Ativo", p.ok, p.okBg)
         "warning" -> Triple(
             model.quotaPercent?.let { "Alerta ${it.toInt()}%" } ?: "Alerta",
             p.warn,
             p.warnBg
         )
-        "quota_reached" -> Triple("Cota atingida", p.warn, p.warnBg)
+        "quota_reached", "exhausted" -> Triple("Cota atingida", p.warn, p.warnBg)
         "unavailable", "offline" -> Triple("Conta indisponível", p.err, p.errBg)
+        "unknown" -> Triple("Desconhecido", p.textSec, p.subtle)
         else -> Triple(model.status.ifBlank { "Desconhecido" }, p.textSec, p.subtle)
     }
 
@@ -173,8 +174,8 @@ fun formatNullableCount(value: Long?): String = value?.toString() ?: "Não infor
 fun formatNullableTokens(value: Long?): String {
     if (value == null) return "Não informado"
     return when {
-        value >= 1_000_000 -> String.format("%.1fM", value / 1_000_000.0)
-        value >= 1_000 -> String.format("%.1fk", value / 1_000.0)
+        value >= 1_000_000 -> String.format(java.util.Locale.ROOT, "%.1fM", value / 1_000_000.0)
+        value >= 1_000 -> String.format(java.util.Locale.ROOT, "%.1fk", value / 1_000.0)
         else -> value.toString()
     }
 }

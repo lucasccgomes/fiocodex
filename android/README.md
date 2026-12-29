@@ -63,3 +63,9 @@ Em **Alertas & Tema**, escolha uma foto e toque em **Adicionar ícone animado**.
 A imagem é processada no dispositivo e o launcher recebe a versão visual necessária para mostrar o widget ou o atalho. Para preservar a privacidade, use uma foto que possa aparecer na tela inicial. Ao remover a foto, remova também os atalhos que o launcher eventualmente mantiver em cache.
 
 Para usar nove expressões, coloque uma grade PNG quadrada 3×3 (até 8 MiB) em Android/data/br.com.fiocodex.app/files/poses.png e reinicie o app. Use a ordem normal, piscada, curiosidade, alegria, atenção, sono, surpresa, lambida e aceno. A grade substitui a foto anterior. Uma nova foto simples ou a remoção do mascote apaga a grade.
+
+## Verificação de qualidade
+
+Execute `gradle :app:testDebugUnitTest :app:lintDebug :app:assembleDebug` no diretório Android. Teste com uma instalação separada e dados de demonstração. Valide os temas claro e escuro, incluindo as duas etapas de Git, e confirme a seleção de IA ao abrir Nova demanda pelo painel de consumo. Uma categoria criada no servidor deve aparecer sem edição do aplicativo. Remova ou arquive uma categoria selecionada e confirme que o envio fica bloqueado até a escolha de outra opção válida.
+
+No servidor do piloto, somente o Codex processa rascunhos automaticamente. A fila das demais IAs requer tratamento manual. Modelos sem sessão ou com cota esgotada não podem ser selecionados. Ao reduzir a fila de aprovações, um aviso já visível deve atualizar a contagem silenciosamente. Se o aviso tiver sido dispensado, somente uma nova pendência deve fazê-lo reaparecer.

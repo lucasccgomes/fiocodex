@@ -1,5 +1,11 @@
 # Histórico
 
+## 0.2.3 piloto
+
+- Nova demanda usa as categorias ativas do servidor e mantém a IA escolhida no painel de consumo. Identifica a fila manual e bloqueia provedores sem sessão ou sem cota.
+- Os alertas acompanham a redução das pendências sem novo som. A demonstração usa uma imagem local.
+- Novos testes de revisão, fila e notificações. O Android Lint agora roda no CI.
+
 ## 0.2.2 piloto
 
 - Nove expressões locais no widget e na tela inicial, com reações a pendências e aprovações.

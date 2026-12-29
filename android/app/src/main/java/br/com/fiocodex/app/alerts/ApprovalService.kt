@@ -250,13 +250,20 @@ class ApprovalService : Service() {
                 NotificationManagerCompat.from(applicationContext).cancel(NOTIF_ACCESS_LOGIN_ID)
 
                 val previousSet = loadSeenPending(applicationContext)
-                val newEntries = pendingSet - previousSet
+                val change = pendingChange(previousSet, pendingSet)
                 if (pendingSet.isEmpty() != previousSet.isEmpty()) br.com.fiocodex.app.ui.components.PersonalIcon.update(applicationContext, pendingSet.isNotEmpty())
                 saveSeenPending(applicationContext, pendingSet)
 
-                if (pendingSet.isEmpty()) NotificationManagerCompat.from(this).cancel(NOTIF_ALERT_ID)
-                if (newEntries.isNotEmpty()) {
-                    notifyNewPendingApprovals(pendingSet.size)
+                when (change) {
+                    PendingChange.EMPTY -> NotificationManagerCompat.from(this).cancel(NOTIF_ALERT_ID)
+                    PendingChange.NEW -> notifyNewPendingApprovals(pendingSet.size)
+                    PendingChange.FEWER -> {
+                        val manager = getSystemService(NotificationManager::class.java)
+                        if (manager.activeNotifications.any { it.id == NOTIF_ALERT_ID }) {
+                            notifyNewPendingApprovals(pendingSet.size, silent = true)
+                        }
+                    }
+                    PendingChange.UNCHANGED -> Unit
                 }
             }
         } catch (_: IOException) {
@@ -349,7 +356,7 @@ class ApprovalService : Service() {
             .build()
     }
 
-    private fun notifyNewPendingApprovals(newCount: Int) {
+    private fun notifyNewPendingApprovals(newCount: Int, silent: Boolean = false) {
         if (!hasNotificationPermission(this)) return
         ensureChannels(this)
 
@@ -379,6 +386,7 @@ class ApprovalService : Service() {
             .setSmallIcon(R.drawable.ic_launcher)
             .setContentTitle("FioCodex")
             .setContentText(privateText)
+            .setSilent(silent)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setDefaults(NotificationCompat.DEFAULT_SOUND or NotificationCompat.DEFAULT_VIBRATE)
@@ -388,8 +396,11 @@ class ApprovalService : Service() {
             .setContentIntent(openIntent)
             .build()
 
-        runCatching {
+        try {
             NotificationManagerCompat.from(this).notify(NOTIF_ALERT_ID, notification)
+        } catch (_: SecurityException) {
+            // A permissão pode ser revogada enquanto montamos o aviso.
+            return
         }
     }
 
@@ -425,8 +436,11 @@ class ApprovalService : Service() {
             .setContentIntent(openIntent)
             .build()
 
-        runCatching {
+        try {
             NotificationManagerCompat.from(this).notify(NOTIF_ACCESS_LOGIN_ID, notification)
+        } catch (_: SecurityException) {
+            // A permissão pode ser revogada enquanto montamos o aviso.
+            return
         }
     }
 

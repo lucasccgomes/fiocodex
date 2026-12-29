@@ -1,5 +1,7 @@
 package br.com.fiocodex.app.ui.screens
 
+import br.com.fiocodex.app.data.requestCategories
+import br.com.fiocodex.app.data.acceptsRequest
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -34,33 +36,26 @@ import br.com.fiocodex.app.ui.theme.FioTheme
 @Composable
 fun NewRequestScreen(
     uiState: FioCodexUiState,
+    initialModel: String?,
     initialCategory: String,
     initialSubcategory: String,
     onSubmit: (category: String, subcategory: String, title: String, body: String, model: String) -> Unit,
     onOpenAiConsumption: () -> Unit
 ) {
     val p = FioTheme.palette
-    var selectedCategory by remember { mutableStateOf(initialCategory) }
-    var selectedSubcategory by remember { mutableStateOf(initialSubcategory) }
+    val presets = remember(uiState.appState.categories) { requestCategories(uiState.appState.categories) }
+    val initial = (initialCategory to initialSubcategory).takeIf { it in presets }
+        ?: presets.firstOrNull { it.first == initialCategory }
+        ?: presets.firstOrNull()
+    var selection by remember(initialCategory, initialSubcategory) { mutableStateOf(initial) }
+    val models = uiState.appState.models
+    val availableModels = models.map { it.name }
+    var selectedModel by remember(initialModel) {
+        mutableStateOf(initialModel ?: models.firstOrNull { it.acceptsRequest() }?.name)
+    }
     var title by remember { mutableStateOf("") }
     var body by remember { mutableStateOf("") }
-
-    val availableModels = remember(uiState.appState.models) {
-        if (uiState.appState.models.isEmpty()) {
-            listOf("Codex (Servidor)", "Gemini", "OpenRouter (:free)")
-        } else {
-            uiState.appState.models.map { it.name }
-        }
-    }
-    var selectedModel by remember(availableModels) { mutableStateOf(availableModels.first()) }
-
-    val presets = listOf(
-        "LinkedIn" to "Syncra Web",
-        "LinkedIn" to "Dia a Dia",
-        "Projetos" to "FioCodex Android",
-        "Projetos" to "Motor Editorial Syncra Web",
-        "Caixa Rápida" to ""
-    )
+    val canSubmit = selection in presets && models.any { it.name == selectedModel && it.acceptsRequest() }
 
     LazyColumn(
         modifier = Modifier
@@ -84,10 +79,9 @@ fun NewRequestScreen(
                     val label = if (sub.isBlank()) cat else "$cat › $sub"
                     FilterChipPill(
                         label = label,
-                        selected = selectedCategory == cat && selectedSubcategory == sub,
+                        selected = selection == (cat to sub),
                         onClick = {
-                            selectedCategory = cat
-                            selectedSubcategory = sub
+                            selection = cat to sub
                         }
                     )
                 }
@@ -104,8 +98,8 @@ fun NewRequestScreen(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 availableModels.forEach { modelName ->
                     val usage = uiState.appState.models.firstOrNull { it.name == modelName }
-                    val unavailable = usage?.status.equals("unavailable", ignoreCase = true)
-                    val selected = selectedModel == modelName
+                    val unavailable = usage?.acceptsRequest() != true
+                    val selected = !unavailable && selectedModel == modelName
                     FioCard(
                         borderColor = if (selected) p.primary else p.border,
                         backgroundColor = if (selected) p.primarySoft else p.surface,
@@ -125,10 +119,12 @@ fun NewRequestScreen(
                                 )
                                 Text(
                                     text = when (usage?.status?.lowercase()) {
-                                        "unavailable" -> "Conta indisponível (sem sessão autenticada)"
-                                        "quota_reached" -> "Limite atingido — verifique janela de reset"
+                                        "unavailable", "offline" -> "Conta indisponível (sem sessão autenticada)"
+                                        "quota_reached", "exhausted" -> "Limite atingido — verifique janela de reset"
                                         "warning" -> "Ativo com alerta de uso local"
-                                        else -> "Pronto para receber a demanda"
+                                        else -> if (!uiState.isDemoMode && modelName != "Codex") {
+                                            "Fila manual · sem execução automática"
+                                        } else "Pronto para receber a demanda"
                                     },
                                     color = p.textSec,
                                     fontSize = 11.sp
@@ -138,6 +134,7 @@ fun NewRequestScreen(
                                 label = when {
                                     selected -> "Selecionada"
                                     unavailable -> "Indisponível"
+                                    !uiState.isDemoMode && modelName != "Codex" -> "Manual"
                                     else -> "Pronta"
                                 },
                                 textColor = when {
@@ -186,15 +183,16 @@ fun NewRequestScreen(
             FioButton(
                 text = if (uiState.isSubmitting) "Enviando..." else "Enviar demanda ao servidor",
                 onClick = {
+                    val target = selection ?: return@FioButton
                     onSubmit(
-                        selectedCategory,
-                        selectedSubcategory,
+                        target.first,
+                        target.second,
                         title.trim(),
                         body.trim(),
-                        selectedModel
+                        selectedModel ?: return@FioButton
                     )
                 },
-                enabled = title.isNotBlank() && body.isNotBlank() && !uiState.isOffline && !uiState.isSubmitting,
+                enabled = canSubmit && title.isNotBlank() && body.isNotBlank() && !uiState.isOffline && !uiState.isSubmitting,
                 modifier = Modifier.fillMaxWidth()
             )
             FioButton(

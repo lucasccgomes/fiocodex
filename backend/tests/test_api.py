@@ -217,3 +217,34 @@ class TestAPI(unittest.TestCase):
             ).fetchone()
             self.assertEqual(version, {"status": "pending", "version": 2})
             c.execute("update config set paused=true")
+
+    def test_revision_worker_alert_and_approval(self):
+        from queue_ops import claim, finish
+
+        def pending():
+            return self.http.get("/v1/alerts", headers=self.headers).json()["pending"]
+
+        with db() as c:
+            c.execute("update config set paused=false")
+            c.execute("update jobs set status='done' where status='queued'")
+        self.assertIn(self.id + ":2", pending())
+        rev = dict(self.data, decision="revise", comment="Encurtar o texto")
+        self.assertEqual(self.post(self.url, rev).status_code, 200)
+        self.assertNotIn(self.id + ":2", pending())
+        with db() as c:
+            job = claim(c)
+            self.assertEqual(str(job["item_id"]), self.id)
+            self.assertEqual(job["messages"][-1]["body"], rev["comment"])
+            finish(c, job["id"], {"body": "Texto curto", "tokens": 5})
+        self.assertIn(self.id + ":3", pending())
+        state = self.http.get("/v1/state", headers=self.headers).json()
+        item = next(row for row in state["items"] if row["id"] == self.id)
+        self.assertEqual(item["body"], "Texto curto")
+        final = dict(self.data, request_id=str(uuid4()), version=3, digest=item["digest"])
+        self.assertEqual(self.post(self.url, dict(final, public_consent=False)).status_code, 403)
+        self.assertEqual(self.post(self.url, final).status_code, 200)
+        self.assertTrue(self.post(self.url, final).json()["replay"])
+        self.assertNotIn(self.id + ":3", pending())
+        with db() as c:
+            self.assertIsNone(claim(c))
+            c.execute("update config set paused=true")

@@ -389,8 +389,11 @@ object AppUpdates {
             .setContentIntent(pendingIntent)
             .build()
 
-        runCatching {
+        try {
             NotificationManagerCompat.from(context).notify(NOTIF_PERMISSION_ID, notification)
+        } catch (_: SecurityException) {
+            // A permissão pode ser revogada enquanto montamos o aviso.
+            return
         }
     }
 
@@ -416,8 +419,11 @@ object AppUpdates {
             .setContentIntent(pendingIntent)
             .build()
 
-        runCatching {
+        try {
             NotificationManagerCompat.from(context).notify(NOTIF_USER_ACTION_ID, notification)
+        } catch (_: SecurityException) {
+            // A permissão pode ser revogada enquanto montamos o aviso.
+            return
         }
     }
 
