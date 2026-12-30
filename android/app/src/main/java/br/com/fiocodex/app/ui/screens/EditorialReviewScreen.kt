@@ -82,6 +82,7 @@ fun EditorialReviewScreen(
                 )
             }
 
+            item { EditorialTiming(item,uiState) }
             if (isUncertain) {
                 item {
                     FioCard(backgroundColor = p.warnBg, borderColor = p.warnBorder) {
@@ -291,6 +292,7 @@ fun DecisionReceiptScreen(
             }
         }
 
+        item { EditorialTiming(item,uiState) }
         if (item.isPublishAction || item.action == "review") {
             item {
                 PostPreviewCard(item = item, locked = !isRejected)

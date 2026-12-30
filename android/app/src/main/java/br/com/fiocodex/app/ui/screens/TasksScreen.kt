@@ -266,3 +266,29 @@ internal fun PostLink(url:String) {
         }
     }
 }
+
+internal fun ScheduledTask.editorialLabel():String = when {
+    !publication -> execution[state] ?: "A verificar"
+    state=="completed" && result.isNotBlank() -> if(recovered) "Publicada após reagendamento" else "Publicada"
+    state=="completed" -> "Sem confirmação de publicação"
+    state=="scheduled" && approval=="approved" -> "Agendada"
+    state=="scheduled" && approval=="pending" -> "Aguardando aprovação"
+    state=="scheduled" && approval=="changes" -> "Ajustes solicitados"
+    state=="scheduled" -> "Prevista"
+    else -> execution[state] ?: "A verificar"
+}
+
+@Composable
+internal fun EditorialTiming(post:WorkItem, ui:FioCodexUiState) {
+    val t=ui.appState.tasks.firstOrNull { it.publication && it.itemId==post.id } ?: return
+    val p=FioTheme.palette
+    val fmt=DateTimeFormatter.ofPattern("dd/MM 'às' HH:mm")
+    FioCard {
+        Text(t.editorialLabel(),fontWeight=FontWeight.Bold,color=if(t.state in issues) p.warn else p.primary)
+        Text("Previsão · ${timeOf(t.at).format(fmt)} · Brasília",color=p.text)
+        t.replacementAt?.let { Text("Reagendada · ${timeOf(it).format(fmt)}",color=p.text) }
+        t.finishedAt?.let { Text("Encerramento registrado · ${timeOf(it).format(fmt)}",color=p.textSec) }
+        if(t.state=="completed" || t.state in issues) Text(t.guidance(),color=p.textSec)
+        if(t.state=="completed" && t.publishedUrl.isNotBlank()) PostLink(t.publishedUrl)
+    }
+}

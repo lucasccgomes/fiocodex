@@ -23,3 +23,11 @@ O botão PDF salva o resumo em um local escolhido no aparelho. Compartilhar abre
 A API preserva os campos existentes e acrescenta metadados opcionais. Cada ocorrência tem um identificador, objetivo, categoria editorial e, quando disponíveis, início, fim, resultado, relatório e link confirmado. O monitor aceita startedAt e finishedAt em segundos Unix, recurrence, environment, occurrenceId e outcome. O vínculo reportRef identifica um aviso já existente. A agenda não transporta o histórico do chat. A janela de dados é limitada e pode ser parcial.
 
 No monitor compatível, o encerramento done com --result recebe pela entrada padrão um resumo de até 500 caracteres. Registre somente o trabalho verificável e o próximo passo, sem material privado ou credenciais. Os encerramentos antigos continuam válidos. Relatórios e publicações mantêm seus próprios fluxos. Rotinas sem resultado detalhado mostram explicitamente essa ausência.
+
+## Central editorial do LinkedIn na versão 0.2.18
+
+A visão geral usa as ocorrências da agenda e vincula a prévia por identificador. Aprovação e execução são independentes. Uma publicação aprovada pode estar agendada e aparecer nos dois indicadores. A aprovação original continua sendo o único lugar para decidir. O calendário oferece semana e mês e segue o horário de Brasília. Os dias têm indicadores de revisão, programação, publicação e problemas. Use o histórico e a pesquisa para localizar o conteúdo por categoria, título, texto ou resultado.
+
+Um cartão só recebe o estado Publicada quando há conclusão da ocorrência e resultado registrado. Sem evidência, verifique o destino antes de agir. O botão para abrir o LinkedIn depende de um link de publicação HTTPS aceito. A confirmação não dispara nova postagem. Ao reagendar, confira a nova janela e aprove a versão correspondente pelo fluxo de aprovação existente.
+
+O modo demonstrativo usa exemplos fictícios e não publica. Os indicadores usam exclusivamente os registros disponíveis, sem estimar impressões ou engajamento da rede.

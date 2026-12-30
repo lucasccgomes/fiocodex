@@ -1,5 +1,9 @@
 # Histórico
 
+## 0.2.18
+
+- Central editorial com calendário semanal e mensal, busca, filtros, prévias, histórico e distinção entre aprovação, agendamento e publicação confirmada.
+
 ## 0.2.17
 
 - Agenda com objetivos, resultados, horários reais, filtros, relatórios e exportação em PDF. Sem mudanças de horários ou decisões.

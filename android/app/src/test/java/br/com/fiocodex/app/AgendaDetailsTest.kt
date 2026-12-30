@@ -19,6 +19,12 @@ class AgendaDetailsTest {
         assertTrue(t.copy(state="uncertain").guidance().contains("não foi confirmado"))
         assertTrue(t.copy(state="failed").guidance().contains("nova aprovação"))
     }
+    @Test fun approvalIsNotProof() {
+        assertEquals("Agendada",t.editorialLabel())
+        assertEquals("Sem confirmação de publicação",t.copy(state="completed").editorialLabel())
+        assertEquals("Publicada",t.copy(state="completed",result="Confirmada").editorialLabel())
+        assertEquals("Resultado incerto",t.copy(state="uncertain").editorialLabel())
+    }
     @Test fun resultSearch() {
         val row=t.copy(state="completed",result="Publicado às 09h")
         assertTrue(row.matchesTask("09h","Concluídas"))
