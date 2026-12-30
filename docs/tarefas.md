@@ -31,3 +31,7 @@ A visão geral usa as ocorrências da agenda e vincula a prévia por identificad
 Um cartão só recebe o estado Publicada quando há conclusão da ocorrência e resultado registrado. Sem evidência, verifique o destino antes de agir. O botão para abrir o LinkedIn depende de um link de publicação HTTPS aceito. A confirmação não dispara nova postagem. Ao reagendar, confira a nova janela e aprove a versão correspondente pelo fluxo de aprovação existente.
 
 O modo demonstrativo usa exemplos fictícios e não publica. Os indicadores usam exclusivamente os registros disponíveis, sem estimar impressões ou engajamento da rede.
+
+## Etapas da execução
+
+Desde 0.2.19, o monitor pode enviar uma lista steps com até 12 registros de etapa, cada um com label e at em segundos Unix. Registre cada etapa concluída uma única vez. O detalhe e o PDF apresentam os horários disponíveis. O campo summary vem do catálogo privado do monitor. Nenhum histórico ausente é reconstruído. Uma pauta em preparação sem horário fica separada da fila agendada.

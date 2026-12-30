@@ -57,6 +57,7 @@ internal enum class LinkedInEditorialBucket(val label: String) {
     PENDING_REVIEW("Para aprovar"),
     APPROVED("Aprovada"),
     SCHEDULED("Agendada"),
+    UNSCHEDULED("Sem horário"),
     PUBLISHED_CONFIRMED("Publicada"),
     FAILED("Falha"),
     UNCERTAIN("Incerteza"),
@@ -278,7 +279,7 @@ private fun toEditorialEntry(
         isPendingReview -> LinkedInEditorialBucket.PENDING_REVIEW
         isApproved -> LinkedInEditorialBucket.APPROVED
         isScheduled -> LinkedInEditorialBucket.SCHEDULED
-        else -> LinkedInEditorialBucket.SCHEDULED
+        else -> LinkedInEditorialBucket.UNSCHEDULED
     }
 
     val plannedAtSec = task?.at?.takeIf { it > 0L }
@@ -358,6 +359,11 @@ private fun resolveStatusLabel(
     isScheduled: Boolean,
     isApproved: Boolean
 ): String = when (primaryBucket) {
+    LinkedInEditorialBucket.UNSCHEDULED -> when(itemStatus) {
+        "running" -> "Em preparação"
+        "expired" -> "Prazo vencido"
+        else -> "Sem horário"
+    }
     LinkedInEditorialBucket.UNCERTAIN -> "Resultado incerto"
     LinkedInEditorialBucket.PUBLISHED_CONFIRMED -> "Publicada"
     LinkedInEditorialBucket.FAILED -> when (taskState) {

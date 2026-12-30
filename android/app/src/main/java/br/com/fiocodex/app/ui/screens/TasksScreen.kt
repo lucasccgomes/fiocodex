@@ -192,6 +192,7 @@ internal fun TaskDetails(t: ScheduledTask, ui: FioCodexUiState, open: (WorkItem)
         add("Prazo até ${stamp(t.deadline)}")
         t.replacementAt?.let { add("Novo horário · ${stamp(it)}") }
         t.startedAt?.let { add("Início registrado · ${stamp(it)}") }
+        t.steps.forEach { add("${stamp(it.at)} · ${it.label}") }
         t.finishedAt?.let { add("Fim registrado · ${stamp(it)}") }
         if (t.startedAt!=null && t.finishedAt!=null && t.finishedAt>=t.startedAt) {
             val elapsed=t.finishedAt-t.startedAt

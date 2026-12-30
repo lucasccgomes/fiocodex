@@ -19,6 +19,12 @@ class EditorialTest {
         assertTrue(entry(row.copy(state="completed",result="OK")).isPublishedConfirmed)
         assertFalse(entry(row.copy(state="uncertain",result="OK")).isPublishedConfirmed)
     }
+    @Test fun noScheduleWithoutTime() {
+        val item=post.copy(status="running")
+        val row=buildLinkedInEditorialEntries(FioCodexUiState(appState=AppStateResponse(items=listOf(item)))).single()
+        assertFalse(row.isScheduled)
+        assertEquals("Em preparação",row.statusLabel)
+    }
     @Test fun links() {
         val url="https://www.linkedin.com/feed/update/urn:li:activity:123/"
         assertNull(safeLinkedInPostUrl(url,false))

@@ -79,6 +79,7 @@ internal fun bucketColors(
 ): Triple<Color, Color, Color> = when (bucket) {
     LinkedInEditorialBucket.PENDING_REVIEW -> Triple(p.warn, p.warnBg, p.warnBorder)
     LinkedInEditorialBucket.APPROVED -> Triple(p.primary, p.primarySoft, p.primary)
+    LinkedInEditorialBucket.UNSCHEDULED -> Triple(p.textSec,p.subtle,p.border)
     LinkedInEditorialBucket.SCHEDULED -> Triple(p.linkedin, p.primarySoft, p.borderStrong)
     LinkedInEditorialBucket.PUBLISHED_CONFIRMED -> Triple(p.ok, p.okBg, p.okBorder)
     LinkedInEditorialBucket.FAILED -> Triple(p.err, p.errBg, p.errBorder)

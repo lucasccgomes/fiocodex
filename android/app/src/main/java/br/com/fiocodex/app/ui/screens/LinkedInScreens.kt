@@ -269,6 +269,7 @@ fun LinkedInHubScreen(
                         LinkedInEditorialBucket.UNCERTAIN to "Incertezas — conferir destino antes de agir",
                         LinkedInEditorialBucket.FAILED to "Falhas e prazos perdidos",
                         LinkedInEditorialBucket.PENDING_REVIEW to "Prévias aguardando aprovação",
+                        LinkedInEditorialBucket.UNSCHEDULED to "Pautas sem horário",
                         LinkedInEditorialBucket.SCHEDULED to "Agendadas na janela",
                         LinkedInEditorialBucket.APPROVED to "Aprovadas (prontas para publicação)",
                         LinkedInEditorialBucket.PUBLISHED_CONFIRMED to "Publicadas",

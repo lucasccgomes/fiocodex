@@ -353,7 +353,7 @@ private fun demoAgenda(): List<ScheduledTask> {
     return listOf(
         ScheduledTask(at-3600, at-1800, "Revisão semanal", "completed", "none",
             summary="Analisar o funcionamento do app.", result="Três sugestões foram reunidas no relatório semanal.",
-            startedAt=at-3590, finishedAt=at-3490, environment="Linux", recurrence="Semanal"),
+            startedAt=at-3590, steps=listOf(TaskStep("Dados conferidos",at-3550),TaskStep("Relatório preparado",at-3500)), finishedAt=at-3490, environment="Linux", recurrence="Semanal"),
         ScheduledTask(at,at+1800,"Como reduzimos 40% do retrabalho","completed","approved",
             itemId="item-syncra-12-ok",publication=true,category="Syncra Web",summary="Publicar o texto aprovado no LinkedIn.",
             result="Publicação confirmada no perfil de demonstração.",startedAt=at+6,finishedAt=at+85),

@@ -28,6 +28,9 @@ data class PairResponse(
 )
 
 @Serializable
+data class TaskStep(val label: String, val at: Long)
+
+@Serializable
 data class ScheduledTask(
     val at: Long,
     val deadline: Long,
@@ -36,6 +39,7 @@ data class ScheduledTask(
     val approval: String,
     val reason: String = "",
     val itemId: String? = null,
+    val steps: List<TaskStep> = emptyList(),
     val occurrenceId: String = "",
     val publication: Boolean = false,
     val category: String = "",

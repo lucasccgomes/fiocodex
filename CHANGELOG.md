@@ -1,5 +1,9 @@
 # Histórico
 
+## 0.2.19
+
+- Distingue pautas em preparação de publicações agendadas. Exibe etapas registradas com horário na execução e no PDF. Os objetivos de cada instalação ficam no monitor privado.
+
 ## 0.2.18
 
 - Central editorial com calendário semanal e mensal, busca, filtros, prévias, histórico e distinção entre aprovação, agendamento e publicação confirmada.
