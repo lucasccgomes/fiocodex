@@ -47,3 +47,11 @@ Os modelos em `infrastructure/private-android` devem ser instalados e revisados 
 O processo consulta o GitHub sem credenciais de escrita. A compilação executa testes e gera o APK sem assinatura em um contêiner sem rede. Um processo separado confere identidade, versão, recursos e entradas do launcher antes de assinar e verificar o certificado. O publicador confere a soma SHA-256 e substitui o manifesto somente após a gravação completa. A última versão disponível continua servida em caso de falha. O contador privado avança independentemente da versão pública. Atualizações que exigirem novas dependências ou mudanças no formato do projeto podem exigir atualização do ambiente offline.
 
 O operador deve acompanhar o serviço e manter a chave de assinatura protegida. Proteja a branch principal, pois seus commits podem se tornar atualizações. Para suspender novas compilações, pare o timer e aguarde o serviço em andamento. Não reative o espelho público sobre a pasta de APKs privados. A instalação automática continua sujeita à autorização e à verificação de desenvolvedor do Android.
+
+## Sessões pendentes desde a 0.2.21
+
+O instalador recebe a URL real do APK. No modo pareado ela aponta para a rota HTTPS do servidor, sem credenciais, parâmetros ou fragmentos. A consulta de metadados continua obrigatória para arquivos em cache. O cliente confere tamanho, SHA-256, pacote, assinatura e versão antes de enviar ao Android.
+
+Se a instalação continuar pendente por 15 minutos, o aplicativo mantém o aviso e consulta a versão atual no servidor. Uma sessão já enviada não gera outra tentativa da mesma versão. Apenas uma compilação posterior, validada e com código maior, pode substituir a sessão antiga do próprio aplicativo. Uma confirmação explícita pendente no instalador impede a substituição. A verificação continua subordinada ao Android e ao Play Protect. Não há garantia de instalação silenciosa em todos os aparelhos.
+
+Para validar a entrega, compare a versão instalada e a identificação da compilação publicada pelo servidor. O sucesso do download ou do envio ao instalador não comprova a troca de versão. Em caso de erro na janela de verificação do sistema, mantenha as proteções ligadas e confira os avisos da Play Store. Instalações assistidas devem ser registradas separadamente.

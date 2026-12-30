@@ -18,7 +18,7 @@ internal class HybridSource(
         .followSslRedirects(false)
         .build()
 
-    fun open(path: String): Response {
+    internal fun address(path: String): HttpUrl {
         val validatedPath = validatePath(path)
         val targetUrl = origin.newBuilder()
             .encodedPath(validatedPath)
@@ -37,7 +37,12 @@ internal class HybridSource(
             throw SecurityException("Destino de atualização inválido.")
         }
 
-        val accept = if (validatedPath == LATEST_PATH) {
+        return targetUrl
+    }
+
+    fun open(path: String): Response {
+        val targetUrl = address(path)
+        val accept = if (path == LATEST_PATH) {
             "application/json"
         } else {
             "application/octet-stream"

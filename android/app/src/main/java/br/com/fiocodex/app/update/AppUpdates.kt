@@ -223,7 +223,7 @@ object AppUpdates {
         return candidateVersion
     }
 
-    internal fun commitUpdateSession(context: Context, apkFile: File, versionCode: Long): Boolean {
+    internal fun commitUpdateSession(context: Context, apkFile: File, versionCode: Long, origin: String): Boolean {
         if (!installGate.canSubmit()) return false
         val installer = context.packageManager.packageInstaller
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -231,7 +231,7 @@ object AppUpdates {
         val activeId = prefs.getInt(KEY_ACTIVE_SESSION_ID, -1)
         if (activeId != -1) {
             val existing = installer.getSessionInfo(activeId)
-            if (existing != null && existing.isActive) {
+            if (existing != null && (existing.isActive || Build.VERSION.SDK_INT < 29 || existing.isCommitted)) {
                 return true
             }
             abandonSessionQuietly(installer, activeId)
@@ -248,8 +248,7 @@ object AppUpdates {
             ).apply {
                 setAppPackageName(context.packageName)
                 setSize(apkFile.length())
-                val tag = apkFile.name.removePrefix("FioCodex-").removeSuffix(".apk")
-                setOriginatingUri(Uri.parse("https://github.com/lucasccgomes/fiocodex/releases/download/$tag/${apkFile.name}"))
+                setOriginatingUri(Uri.parse(origin))
                 if (Build.VERSION.SDK_INT >= 33) {
                     setPackageSource(PackageInstaller.PACKAGE_SOURCE_DOWNLOADED_FILE)
                 }
@@ -339,6 +338,7 @@ object AppUpdates {
             .remove(KEY_PENDING_APK_PATH)
             .remove(KEY_PENDING_VERSION_CODE)
             .remove(KEY_ACTIVE_SESSION_ID)
+            .remove(KEY_AWAITING_CONFIRMATION)
             .remove(KEY_SESSION_COMMITTED_AT)
             .apply()
     }
@@ -514,30 +514,24 @@ class AppUpdateWorker(
         val prefs = context.getSharedPreferences(AppUpdates.PREFS_NAME, Context.MODE_PRIVATE)
         val active = prefs.getInt(AppUpdates.KEY_ACTIVE_SESSION_ID, -1)
         val target = prefs.getLong(AppUpdates.KEY_PENDING_VERSION_CODE, -1)
+        val installer = context.packageManager.packageInstaller
+        var superseding = false
         if (AppUpdates.updateConfirmed(BuildConfig.VERSION_CODE.toLong(), target)) {
             // A replacement through another channel made the old session obsolete.
             if (active >= 0) AppUpdates.abandonSessionQuietly(context.packageManager.packageInstaller, active)
             AppUpdates.cancelInstallFollowUp(context)
             AppUpdates.cancelAllUpdateNotifications(context)
             AppUpdates.clearPendingState(context, deleteFile = true)
-        } else if (active >= 0 && context.packageManager.packageInstaller.getSessionInfo(active)?.let {
-                Build.VERSION.SDK_INT < 29 || it.isCommitted
-            } == true)
-            return@withContext Result.success()
-        val pending = AppUpdates.getPendingApkIfValid(context)
-        if (pending != null && AppUpdates.isVersionDeclinedOrBlocked(context, pending.second)) {
-            AppUpdates.clearPendingState(context, deleteFile = true)
-            return@withContext Result.success()
-        }
-        if (pending != null) {
-            val (cachedApk, cachedVersion) = pending
-            if (context.packageManager.canRequestPackageInstalls()) {
-                AppUpdates.cancelUpdateNotifications(context)
-                val committed = AppUpdates.commitUpdateSession(context, cachedApk, cachedVersion)
-                return@withContext if (committed) submitted() else Result.retry()
+        } else if (active >= 0) {
+            val info = installer.getSessionInfo(active)
+            if (info != null) {
+                if (Build.VERSION.SDK_INT < 29 || !info.isCommitted || info.appPackageName != context.packageName ||
+                    info.installerPackageName != context.packageName) return@withContext Result.success()
+                superseding = true
             }
         }
 
+        // Even a cached file must still be the current release of this paired server.
         val client = AppUpdates.createHttpClient()
         try {
             val paired = SecureSessionStore(context).loadSession()
@@ -557,7 +551,13 @@ class AppUpdateWorker(
             if (!AppUpdates.validMetadata(declaredSize, digest)) return@withContext Result.failure()
             val publishedCode = releaseJson.optLong("version_code", -1L)
             if (AppUpdates.isVersionDeclinedOrBlocked(context, publishedCode)) return@withContext Result.success()
-            val downloadUrl = "https://github.com/lucasccgomes/fiocodex/releases/download/$tagName/$expectedAsset"
+            fun mayReplace() = maySupersede(
+                target, publishedCode, prefs.getLong(KEY_SESSION_COMMITTED_AT, 0L),
+                System.currentTimeMillis(), prefs.getBoolean(KEY_AWAITING_CONFIRMATION, false)
+            )
+            if (superseding && !mayReplace()) return@withContext Result.success()
+            val downloadUrl = source?.address("/v1/updates/$tagName.apk")?.toString()
+                ?: "https://github.com/lucasccgomes/fiocodex/releases/download/$tagName/$expectedAsset"
 
             val updatesDir = File(context.cacheDir, "updates").apply { mkdirs() }
             val tempFile = File(updatesDir, "$expectedAsset.part")
@@ -567,7 +567,7 @@ class AppUpdateWorker(
                 tempFile.delete()
             }
 
-            if (!targetFile.exists() || AppUpdates.validateDownloadedApk(context, targetFile) == null) {
+            if (!targetFile.exists() || !AppUpdates.matchesRelease(targetFile, declaredSize, digest)) {
                 if (targetFile.exists()) targetFile.delete()
                 val downloaded = downloadApk(client, downloadUrl, tempFile, source, tagName)
                 if (!downloaded || tempFile.length() != declaredSize) {
@@ -587,19 +587,29 @@ class AppUpdateWorker(
             val validatedVersion = AppUpdates.validateDownloadedApk(context, targetFile)
             if (validatedVersion == null || !AppUpdates.matchesVersionCode(publishedCode, validatedVersion)) {
                 targetFile.delete()
-                AppUpdates.clearPendingState(context, deleteFile = false)
+                if (!superseding) AppUpdates.clearPendingState(context, deleteFile = false)
                 return@withContext Result.success()
             }
 
             if (AppUpdates.isVersionDeclinedOrBlocked(context, validatedVersion)) return@withContext Result.success()
             if (!context.packageManager.canRequestPackageInstalls()) {
-                AppUpdates.savePendingForPermission(context, targetFile, validatedVersion)
+                if (!superseding) AppUpdates.savePendingForPermission(context, targetFile, validatedVersion)
                 AppUpdates.notifyInstallPermissionNeeded(context)
                 return@withContext Result.success()
             }
 
-            AppUpdates.cancelUpdateNotifications(context)
-            val committed = AppUpdates.commitUpdateSession(context, targetFile, validatedVersion)
+            if (superseding) {
+                // Never resubmit an uncertain version. Only retire our own older session
+                // after checking the new manifest, digest, package, signer and version.
+                if (!AppUpdates.installGate.canSubmit()) return@withContext Result.retry()
+                if (!mayReplace() || prefs.getInt(AppUpdates.KEY_ACTIVE_SESSION_ID, -1) != active ||
+                    AppUpdates.isVersionDeclinedOrBlocked(context, target)) return@withContext Result.success()
+                if (runCatching { installer.abandonSession(active) }.isFailure) return@withContext Result.retry()
+                AppUpdates.cancelInstallFollowUp(context)
+                AppUpdates.clearPendingState(context, deleteFile = false)
+            }
+            AppUpdates.cancelAllUpdateNotifications(context)
+            val committed = AppUpdates.commitUpdateSession(context, targetFile, validatedVersion, downloadUrl)
             if (committed) submitted() else Result.retry()
         } catch (_: SecurityException) {
             Result.failure()
@@ -683,6 +693,7 @@ class AppUpdateStatusReceiver : BroadcastReceiver() {
         }
         when (status) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
+                prefs.edit().putBoolean(KEY_AWAITING_CONFIRMATION, true).apply()
                 val confirmIntent = extractConfirmIntent(intent)
                 if (confirmIntent != null) {
                     AppUpdates.notifyUserActionRequired(context, confirmIntent)
@@ -771,13 +782,19 @@ class AppUpdateFollowUpWorker(
         }
 
         AppUpdates.notifyVerificationPending(context)
+        AppUpdates.schedule(context, fromServer = true)
         Result.success()
     }
 }
 
+internal fun maySupersede(current: Long, offered: Long, started: Long, now: Long, awaitingUser: Boolean): Boolean =
+    current > 0 && offered > current && !awaitingUser &&
+        started > 0 && now >= started && now - started >= FOLLOW_UP_DELAY_MS
+
 internal const val FOLLOW_UP_WORK_NAME = "fiocodex_app_update_follow_up"
 internal const val FOLLOW_UP_DELAY_MS = 15L * 60L * 1000L
 internal const val NOTIF_FOLLOW_UP_ID = 41003
+internal const val KEY_AWAITING_CONFIRMATION = "awaiting_system_confirmation"
 internal const val KEY_SESSION_COMMITTED_AT = "session_committed_at_ms"
 internal const val KEY_BLOCKED_VERSION_CODE = "blocked_version_code"
 

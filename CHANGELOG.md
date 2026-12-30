@@ -1,5 +1,9 @@
 # Histórico
 
+## 0.2.21
+
+- Informa ao instalador a origem real do APK, confere o manifesto antes de reutilizar arquivos e volta a consultar o servidor após 15 minutos de espera. Preserva confirmações pendentes e só substitui sessões antigas por versões posteriores validadas.
+
 ## 0.2.20
 
 - Separa falhas, publicações e autorizações. Agrupa ocorrências, mostra a análise e explica o efeito de cada pedido.

@@ -1,6 +1,7 @@
 package br.com.fiocodex.app
 
 import br.com.fiocodex.app.update.AppUpdates
+import br.com.fiocodex.app.update.maySupersede
 import br.com.fiocodex.app.update.UpdateQueue
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -10,6 +11,28 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AppUpdatesTest {
+    @Test fun keepCurrentSessionUntilVerifiedNewerReleaseAfterTimeout() {
+        val started = 10L
+        val due = started + 900_000L
+        assertFalse(maySupersede(31, 31, started, due, false))
+        assertFalse(maySupersede(31, 30, started, due, false))
+        assertFalse(maySupersede(31, -1, started, due, false))
+        assertFalse(maySupersede(31, 32, started, due - 1, false))
+        assertFalse(maySupersede(31, 32, started, due, true))
+        assertFalse(maySupersede(31, 32, 0, due, false))
+        assertTrue(maySupersede(31, 32, started, due, false))
+    }
+
+    @Test fun pairedInstallerOriginMatchesDownloadWithoutCredentials() {
+        val source = br.com.fiocodex.app.update.HybridSource(
+            "https://test.invalid", "private-example", okhttp3.OkHttpClient()
+        )
+        assertEquals("https://test.invalid/v1/updates/v0.2.21.apk",
+            source.address("/v1/updates/v0.2.21.apk").toString())
+        assertThrows(IllegalArgumentException::class.java) {
+            source.address("/v1/updates/v0.2.21.apk?extra=1")
+        }
+    }
     @Test fun overlappingChecksObserveThePreviousSubmission() = runTest {
         val history = mutableListOf<String>()
         val periodic = launch {
