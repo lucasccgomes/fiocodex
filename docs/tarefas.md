@@ -35,3 +35,9 @@ O modo demonstrativo usa exemplos fictícios e não publica. Os indicadores usam
 ## Etapas da execução
 
 Desde 0.2.19, o monitor pode enviar uma lista steps com até 12 registros de etapa, cada um com label e at em segundos Unix. Registre cada etapa concluída uma única vez. O detalhe e o PDF apresentam os horários disponíveis. O campo summary vem do catálogo privado do monitor. Nenhum histórico ausente é reconstruído. Uma pauta em preparação sem horário fica separada da fila agendada.
+
+## Protótipo editorial e de execução
+
+A página **FioCodex · Editorial e execução** no arquivo de design reúne dois fluxos editáveis, Claro e Escuro. Cada fluxo tem quatro telas do LinkedIn (central, calendário, histórico e detalhes) e quatro de Tarefas (agenda, antes, durante e depois da execução).
+
+Os dados da demonstração são fictícios. Números de alcance e engajamento ilustram o design e não indicam integração com métricas reais. As interações do protótipo só navegam entre telas. Não executam publicações, aprovações, tarefas ou exportações.
