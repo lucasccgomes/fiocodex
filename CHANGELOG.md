@@ -1,5 +1,9 @@
 # Histórico
 
+## 0.2.17
+
+- Agenda com objetivos, resultados, horários reais, filtros, relatórios e exportação em PDF. Sem mudanças de horários ou decisões.
+
 ## 0.2.16
 
 - Sete expressões no ícone pessoal, reações ao toque e ao carinho, respiração e piscadas nos dois temas. Sem widget.
