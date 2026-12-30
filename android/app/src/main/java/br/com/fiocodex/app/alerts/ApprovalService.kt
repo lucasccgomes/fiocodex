@@ -358,7 +358,7 @@ class ApprovalService : Service() {
         return NotificationCompat.Builder(this, CHANNEL_SERVICE)
             .setSmallIcon(R.drawable.ic_launcher)
             .setContentTitle("FioCodex")
-            .setContentText("Avisos de aprovação ativos em segundo plano.")
+            .setContentText("Alertas ativos em segundo plano.")
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
@@ -389,9 +389,9 @@ class ApprovalService : Service() {
             .build()
 
         val privateText = if (newCount == 1) {
-            "Há 1 aprovação pendente aguardando revisão."
+            "Há um novo item para conferir."
         } else {
-            "Há $newCount aprovações pendentes aguardando revisão."
+            "Há $newCount novos itens para conferir."
         }
 
         val notification = NotificationCompat.Builder(this, CHANNEL_ALERTS)
@@ -566,10 +566,10 @@ class ApprovalService : Service() {
 
             val alertsChannel = NotificationChannel(
                 CHANNEL_ALERTS,
-                "Aprovações pendentes",
+                "Avisos e decisões",
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "Avisos discretos de novas aprovações pendentes."
+                description = "Avisos discretos de avisos e decisões."
                 enableVibration(true)
                 setSound(soundUri, audioAttrs)
                 lockscreenVisibility = NotificationCompat.VISIBILITY_PRIVATE

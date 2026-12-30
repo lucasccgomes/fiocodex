@@ -1,5 +1,10 @@
 # Histórico
 
+## 0.2.20
+
+- Separa falhas, publicações e autorizações. Agrupa ocorrências, mostra a análise e explica o efeito de cada pedido.
+- Registra leitura, resolução manual, arquivo e reabertura fora das decisões. A API bloqueia aprovações de avisos.
+
 ## 0.2.19
 
 - Distingue pautas em preparação de publicações agendadas. Exibe etapas registradas com horário na execução e no PDF. Os objetivos de cada instalação ficam no monitor privado.

@@ -1,6 +1,10 @@
 # FioCodex
 
 Aplicativo pessoal Android para organizar solicitações por projeto, revisar publicações e autorizar uma ação por vez. Em desenvolvimento, sem lançamento de produção.
+## Falhas e avisos
+
+Consulte o [guia de incidentes](docs/incidentes.md) para analisar falhas e organizar avisos separadamente das autorizações.
+
 
 ## Tarefas
 

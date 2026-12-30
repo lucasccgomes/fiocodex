@@ -409,6 +409,20 @@ class FioCodexViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun organize(id: String, operation: String) {
+        val current = _uiState.value
+        if (current.isDemoMode || current.isSubmitting || current.isOffline) return
+        _uiState.update { it.copy(isSubmitting = true, errorMessage = null) }
+        viewModelScope.launch {
+            try {
+                val state = repository.organize(id, operation)
+                _uiState.update { it.copy(appState = state, isSubmitting = false) }
+            } catch (ex: Exception) {
+                handleException(ex)
+            }
+        }
+    }
+
     fun sendMessage(itemId: String, body: String, onSent: () -> Unit = {}) {
         if (body.isBlank()) return
         viewModelScope.launch {

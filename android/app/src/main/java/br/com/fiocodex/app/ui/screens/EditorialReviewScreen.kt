@@ -159,7 +159,7 @@ fun EditorialReviewScreen(
             }
         }
 
-        Surface(
+        if (!item.isNotice || (item.isFailure && item.noticeActive)) Surface(
             color = p.surface,
             border = BorderStroke(1.dp, p.border)
         ) {
@@ -174,7 +174,7 @@ fun EditorialReviewScreen(
                     text = if (item.isPublishAction || item.action == "review") {
                         "Aprovar versão exata ${item.versionLabel}"
                     } else {
-                        "Aprovar ${item.action.uppercase()} (${item.versionLabel})"
+                        "Aprovar ${item.actionName} (${item.versionLabel})"
                     },
                     onClick = { showApproveSheet = true },
                     style = FioButtonStyle.PRIMARY,
@@ -285,7 +285,7 @@ fun DecisionReceiptScreen(
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "Hash ${item.shortDigest} · Ação: ${item.action} · Status: ${item.status}",
+                    text = "Hash ${item.shortDigest} · Ação: ${item.actionName} · Status: ${item.status}",
                     color = p.text,
                     fontSize = 12.sp
                 )

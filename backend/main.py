@@ -460,6 +460,26 @@ def propose(c, id, data: Proposal):
     return digest
 
 
+@app.post("/v1/items/{id}/notice/{operation}")
+def organize_notice(id: UUID, operation: Literal["read", "archive", "reopen", "resolve"], s: Session):
+    c, _ = s
+    row = c.execute("""
+        select i.version from items i join deliveries d on d.item_id=i.id
+        where i.id=%s and d.kind='notice' for update of i
+    """, (id,)).fetchone()
+    if not row:
+        raise HTTPException(404, "Aviso não encontrado")
+    c.execute("""
+        insert into notice_state(item_id,seen,archived,resolved)
+        values(%s,true,%s,%s)
+        on conflict(item_id) do update set seen=true,
+          archived=case when %s='read' then notice_state.archived else excluded.archived end,
+          resolved=case when %s in ('resolve','reopen') then excluded.resolved else notice_state.resolved end
+    """, (id, operation == "archive", operation == "resolve", operation, operation))
+    log(c, "notice_" + operation, id, row["version"])
+    return {"ok": True}
+
+
 @app.post("/v1/items/{id}/decision")
 def decide(id: UUID, data: Decision, s: Session):
     c, device = s
@@ -472,6 +492,8 @@ def decide(id: UUID, data: Decision, s: Session):
     ).fetchone()
     if not row:
         raise HTTPException(404)
+    if c.execute("select 1 from deliveries where item_id=%s and kind='notice'", (id,)).fetchone():
+        raise HTTPException(409, "Aviso informativo. Use a central de avisos.")
     payload = data.model_dump(mode="json")
     prev = c.execute(
         "select * from decisions where request_id=%s", (data.request_id,)
@@ -613,10 +635,23 @@ def usage(c):
 def state(s: Session):
     c, dev = s
     items = c.execute(
-        """select i.*,v.digest,v.content,prev.content->>'body' previous_body
+        """select i.*,v.digest,v.content,prev.content->>'body' previous_body,
+        (d.item_id is not null) as notice, d.starts as "noticeAt",
+        coalesce(n.seen,i.status='approved') as seen,
+        coalesce(n.archived,i.status in ('approved','rejected','cancelled','expired')) as archived, coalesce(n.resolved,false) as resolved,
+        coalesce(d.expires>now() and i.status not in ('rejected','cancelled','expired'),false) as "noticeActive",
+        coalesce(r.phase,'') as "reviewPhase"
         from items i join versions v on i.id=v.item_id and i.version=v.version
         left join versions prev on prev.item_id=i.id and prev.version=i.version-1
-        order by updated_at desc limit 200"""
+        left join deliveries d on d.item_id=i.id and d.kind='notice'
+        left join notice_state n on n.item_id=d.item_id
+        left join lateral (
+          select case when closed_at is not null then 'reported'
+                      when claimed_at is not null then 'running' else 'queued' end phase
+          from failure_reviews where notice=d.item_id and not cancelled
+          order by (closed_at is null) desc, created_at desc limit 1
+        ) r on true
+        order by i.updated_at desc limit 200"""
     ).fetchall()
     for item in items:
         item.update(item.pop("content"))
@@ -703,6 +738,8 @@ def alerts(s: Session):
             """
         select i.id, i.version from items i
         where i.status='pending' and not exists (
+          select 1 from notice_state n where n.item_id=i.id and n.seen
+        ) and not exists (
           select 1 from categories c where (c.archived or c.muted)
           and ((c.parent='' and c.name=i.category)
             or (c.parent=i.category and c.name=i.subcategory))

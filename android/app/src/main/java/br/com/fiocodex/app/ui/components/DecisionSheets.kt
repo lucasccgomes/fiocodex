@@ -66,14 +66,14 @@ fun ApprovalConfirmSheet(
                 text = if (item.isPublishAction) {
                     "Confirmar publicação pública (${item.versionLabel})"
                 } else {
-                    "Confirmar ação ${item.action.uppercase()} (${item.versionLabel})"
+                    "Confirmar ação ${item.actionName} (${item.versionLabel})"
                 },
                 color = p.text,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold
             )
             Text(
-                text = "Apenas a versão exata abaixo será autorizada no servidor. Qualquer alteração invalida esta decisão.",
+                text = item.effect + " Qualquer alteração invalida esta decisão.",
                 color = p.textSec,
                 fontSize = 12.5.sp
             )
@@ -116,7 +116,7 @@ fun ApprovalConfirmSheet(
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Text(
-                        text = "${item.category} › ${item.subcategory.ifBlank { "Geral" }} · Ação: ${item.action}",
+                        text = "${item.category} › ${item.subcategory.ifBlank { "Geral" }} · Ação: ${item.actionName}",
                         color = p.primary,
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold
@@ -170,7 +170,7 @@ fun ApprovalConfirmSheet(
                             "Revisei conteúdo integral, perfil, mídia e visibilidade pública da ${item.versionLabel} (${item.shortDigest})" +
                                 if (biometricsEnabled) " e confirmarei com biometria." else "."
                         } else {
-                            "Confirmo exclusivamente a ação ${item.action.uppercase()} para ${item.versionLabel} (${item.shortDigest})."
+                            "Confirmo exclusivamente a ação ${item.actionName} para ${item.versionLabel} (${item.shortDigest})."
                         },
                         color = p.text,
                         fontSize = 12.sp,
@@ -181,7 +181,7 @@ fun ApprovalConfirmSheet(
             }
 
             FioButton(
-                text = if (isSubmitting) "Enviando autorização..." else "Confirmar ${item.versionLabel}",
+                text = if (isSubmitting) "Enviando autorização..." else "Autorizar ${item.actionName.lowercase()}",
                 onClick = { onConfirm(item.isPublishAction && consentChecked) },
                 style = FioButtonStyle.SUCCESS,
                 enabled = consentChecked && !isSubmitting,

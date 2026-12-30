@@ -551,7 +551,7 @@ class TestAPI(unittest.TestCase):
         url = f"/v1/items/{self.id}/messages"
         for body in ["Gemini e nova tentativa", "gemini e nova tentativa"]:
             self.assertEqual(self.post(url, {"body":body}).status_code, 200)
-        self.assertEqual(self.post(self.url, dict(self.data, comment=body)).status_code, 200)
+        self.assertEqual(self.post(self.url, dict(self.data, comment=body)).status_code, 409)
         with db() as c:
             rows = [r for r in operate(c, {"op":"list"}) if r["ref"] == ref]
             self.assertEqual(len(rows), 1)
@@ -568,6 +568,26 @@ class TestAPI(unittest.TestCase):
             self.assertFalse(operate(c, dict(row,op="finish",result="Repetição")))
             self.assertIsNone(c.execute("select reserved_at from deliveries where ref=%s",(ref,)).fetchone()["reserved_at"])
             self.assertFalse(c.execute("select 1 from continuations where item_id=%s",(self.id,)).fetchone())
+
+    def test_notice_lifecycle_never_authorizes(self):
+        path = f"/v1/items/{self.id}/notice/"
+        self.assertEqual(self.post(path + "read", {}).status_code, 404)
+        with db() as c:
+            c.execute("insert into deliveries(ref,item_id,kind,starts,expires) values(%s,%s,'notice',now(),now()+interval '1 day')", ("INFO-"+uuid4().hex,self.id))
+        self.assertEqual(self.post(self.url, self.data).status_code, 409)
+        for op, archived, resolved in [
+            ("read", False, False), ("resolve", False, True),
+            ("archive", True, True), ("read", True, True), ("reopen", False, False)
+        ]:
+            self.assertEqual(self.post(path + op, {}).status_code, 200)
+            state = self.http.get("/v1/state", headers=self.headers).json()
+            item = next(i for i in state["items"] if i["id"] == self.id)
+            self.assertTrue(item["notice"] and item["seen"])
+            self.assertEqual((item["archived"], item["resolved"]), (archived, resolved))
+            self.assertNotIn(self.id+":2", self.http.get("/v1/alerts", headers=self.headers).json()["pending"])
+        with db() as c:
+            for table in ("decisions", "jobs", "continuations"):
+                self.assertFalse(c.execute(f"select 1 from {table} where item_id=%s and version=2",(self.id,)).fetchone())
 
     def test_cancel_diagnostic_and_ignore_other_comments(self):
         url = f"/v1/items/{self.id}/messages"

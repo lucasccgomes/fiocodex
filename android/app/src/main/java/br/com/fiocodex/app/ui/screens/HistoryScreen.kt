@@ -30,19 +30,23 @@ import br.com.fiocodex.app.ui.theme.FioTheme
 @Composable
 fun HistoryScreen(
     uiState: FioCodexUiState,
+    initialFilter: String = "Tudo",
     onOpenItem: (WorkItem) -> Unit
 ) {
     val p = FioTheme.palette
     var query by remember { mutableStateOf("") }
-    var filter by remember { mutableStateOf("Tudo") }
-    val filters = listOf("Tudo", "Pendentes", "Aprovados", "Recusados", "Git")
+    var filter by remember(initialFilter) { mutableStateOf(initialFilter) }
+    val filters = listOf("Tudo", "Autorizações", "Publicações", "Pendentes", "Aprovados", "Recusados", "Avisos", "Git")
 
     val filtered = remember(uiState.appState.items, query, filter) {
         uiState.appState.items.filter { item ->
             val matchesFilter = when (filter) {
+                "Autorizações" -> item.canDecide && !item.isPublishAction
+                "Publicações" -> item.canDecide && item.isPublishAction
                 "Pendentes" -> item.canDecide
-                "Aprovados" -> item.status.lowercase() in setOf("approved", "done")
-                "Recusados" -> item.status.equals("rejected", ignoreCase = true)
+                "Aprovados" -> !item.isNotice && item.status.lowercase() in setOf("approved", "done")
+                "Recusados" -> !item.isNotice && item.status.equals("rejected", ignoreCase = true)
+                "Avisos" -> item.isNotice
                 "Git" -> item.isGitAction
                 else -> true
             }
@@ -102,12 +106,12 @@ fun HistoryScreen(
                 DemandCard(
                     categoryLabel = "${item.category.uppercase()} › ${item.subcategory.uppercase().ifBlank { "GERAL" }}",
                     categoryColor = accent,
-                    statusLabel = "$stLbl ${item.versionLabel}",
+                    statusLabel = if (item.isNotice) (if (item.seen) "Lido" else "Sem ler") else "$stLbl ${item.versionLabel}",
                     statusColor = stCol,
                     statusBg = stBg,
                     title = item.title,
                     meta = "Hash ${item.shortDigest} · ${item.updatedAt.take(16).replace("T", " ")}",
-                    cta = if (item.canDecide) "Revisar →" else "Abrir recibo →",
+                    cta = if (item.isNotice) "Ver aviso →" else if (item.canDecide) "Revisar →" else "Abrir recibo →",
                     onClick = { onOpenItem(item) }
                 )
             }

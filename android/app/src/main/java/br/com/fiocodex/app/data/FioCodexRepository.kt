@@ -138,6 +138,12 @@ class FioCodexRepository(
         return fetchState(demo = false)
     }
 
+    suspend fun organize(id: String, operation: String): AppStateResponse {
+        val session = requireSession()
+        apiClient.organize(session.serverUrl, session.token, id, operation)
+        return fetchState(demo = false)
+    }
+
     suspend fun sendMessage(
         demo: Boolean,
         itemId: String,
@@ -169,6 +175,7 @@ class FioCodexRepository(
         if (decision == "revise" && comment.isBlank()) {
             throw ApiException.ValidationError("Informe a orientação antes de solicitar alteração.")
         }
+        require(!item.isNotice) { "Avisos não recebem decisões." }
         if (decision == "approve" && item.isPublishAction && !publicConsent) {
             throw ApiException.ValidationError("Confirmação pública explícita é obrigatória para publicar.")
         }

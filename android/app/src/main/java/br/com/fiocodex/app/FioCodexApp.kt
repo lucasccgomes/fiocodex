@@ -139,6 +139,7 @@ fun FioCodexApp(
 
     fun openItemSmart(item: WorkItem) {
         when {
+            item.isNotice -> navigate(FioCodexRoute.Notices(item.id))
             item.status.equals("uncertain", ignoreCase = true) -> navigate(FioCodexRoute.Resilience)
             item.status.lowercase() in setOf("approved", "rejected", "done") ->
                 navigate(FioCodexRoute.DecisionReceipt(item.id))
@@ -211,7 +212,9 @@ fun FioCodexApp(
                 else if (uiState.appState.server.paused) Triple("Pausado", p.warn, p.warnBg)
                 else Triple("Codex ativo", p.ok, p.okBg)
             )
+            is FioCodexRoute.Notices -> Triple("Falhas e avisos", "Automações", Triple("Brasília", p.primary, p.primarySoft))
             FioCodexRoute.Tasks -> Triple("Tarefas", "Agenda", Triple("Brasília", p.primary, p.primarySoft))
+            is FioCodexRoute.Decisions -> Triple(if (currentRoute.publication) "Publicações" else "Autorizações", "Decisões", Triple("Revisão", p.primary, p.primarySoft))
             FioCodexRoute.History -> Triple("Busca & Histórico", "Central", Triple("Auditoria", p.primary, p.primarySoft))
             FioCodexRoute.Categories -> Triple("Categorias", "Organização", Triple("${uiState.appState.categories.count { !it.archived }} ativas", p.primary, p.primarySoft))
             is FioCodexRoute.NewRequest -> Triple("Nova demanda", "Criar", Triple("Fila", p.primary, p.primarySoft))
@@ -236,10 +239,10 @@ fun FioCodexApp(
                 }
                 Triple("Recibo ${item?.versionLabel ?: ""}".trim(), "Auditoria", statusPill)
             }
-            FioCodexRoute.ProjectsHub -> Triple("Projetos", null, Triple("Gates Git", p.proj, p.projSoft))
+            FioCodexRoute.ProjectsHub -> Triple("Projetos", null, Triple("Autorizações", p.proj, p.projSoft))
             is FioCodexRoute.ProjectDetail -> Triple(currentRoute.projectName, "Projetos", Triple("Isolado", p.proj, p.projSoft))
             is FioCodexRoute.TaskThread -> Triple("Conversa da tarefa", "Projetos", Triple("Thread", p.primary, p.primarySoft))
-            is FioCodexRoute.GitGates -> Triple("Gates Git", currentRoute.projectName ?: "Projetos", Triple("Biometria", p.warn, p.warnBg))
+            is FioCodexRoute.GitGates -> Triple("Autorizações", currentRoute.projectName ?: "Projetos", Triple("Biometria", p.warn, p.warnBg))
             FioCodexRoute.AiConsumption -> Triple("IAs & Consumo", null, Triple("Multi-IA", p.warn, p.warnBg))
             FioCodexRoute.Server -> Triple("Servidor", null, Triple(if (uiState.isOffline) "Offline" else "Online", if (uiState.isOffline) p.err else p.ok, if (uiState.isOffline) p.errBg else p.okBg))
             FioCodexRoute.PauseAutomations -> Triple("Pausa de automações", "Servidor", Triple(if (uiState.appState.server.paused) "Pausado" else "Ativo", p.warn, p.warnBg))
@@ -315,10 +318,11 @@ fun FioCodexApp(
                 when (activeRoute) {
                     FioCodexRoute.Home -> HomeScreen(
                         uiState = uiState,
+                        onNotices = { navigate(FioCodexRoute.Notices()) },
                         onOpenTasks = { navigate(FioCodexRoute.Tasks) },
                         onOpenSearch = { navigate(FioCodexRoute.History) },
-                        onOpenLinkedIn = { replaceRoot(FioCodexRoute.LinkedInHub) },
-                        onOpenGitGates = { navigate(FioCodexRoute.GitGates(null, false)) },
+                        onOpenLinkedIn = { navigate(FioCodexRoute.Decisions(true)) },
+                        onAuthorizations = { navigate(FioCodexRoute.Decisions(false)) },
                         onOpenItem = ::openItemSmart,
                         onOpenNewRequest = { navigate(FioCodexRoute.NewRequest()) },
                         onOpenCategories = { navigate(FioCodexRoute.Categories) },
@@ -327,8 +331,18 @@ fun FioCodexApp(
                         onRefresh = { viewModel.refreshState() }
                     )
 
+                    is FioCodexRoute.Notices -> br.com.fiocodex.app.ui.screens.NoticesScreen(
+                        activeRoute.id, uiState,
+                        { navigate(FioCodexRoute.Notices(it)) },
+                        { navigate(FioCodexRoute.TaskThread(it)) },
+                        viewModel::organize,
+                        { id, message -> viewModel.sendMessage(id, message) }
+                    )
                     FioCodexRoute.Tasks -> br.com.fiocodex.app.ui.screens.TasksScreen(
                         uiState, ::openItemSmart, { viewModel.refreshState() }
+                    )
+                    is FioCodexRoute.Decisions -> HistoryScreen(
+                        uiState, if (activeRoute.publication) "Publicações" else "Autorizações", ::openItemSmart
                     )
                     FioCodexRoute.History -> HistoryScreen(
                         uiState = uiState,

@@ -60,3 +60,12 @@ create table if not exists delivery_retries (
  replacement uuid primary key references deliveries(item_id),
  check(original<>replacement)
 );
+
+-- Acknowledgement and filing are independent of the decision ledger.
+create table if not exists notice_state (
+ item_id uuid primary key references deliveries(item_id),
+ seen boolean not null default false,
+ archived boolean not null default false,
+ resolved boolean not null default false
+);
+create index if not exists review_by_notice on failure_reviews(notice, created_at desc);

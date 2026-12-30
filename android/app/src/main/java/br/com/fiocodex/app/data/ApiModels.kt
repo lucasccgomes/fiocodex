@@ -87,16 +87,48 @@ data class WorkItem(
     @SerialName("previous_body") val previousBody: String? = null,
     val media: List<String> = emptyList(),
     val branch: String? = null,
-    val diff: String? = null
+    val diff: String? = null,
+    val notice: Boolean? = null,
+    val noticeAt: String? = null,
+    val noticeActive: Boolean = false,
+    val archived: Boolean = false,
+    val resolved: Boolean = false,
+    val seen: Boolean = false,
+    val reviewPhase: String = ""
 ) {
+    val isNotice get() = notice ?: (action == "plan" && target == "Somente ciência")
+    val isFailure get() = isNotice && category == "Automações" && subcategory == "Falhas"
+    val summaryText get() = if (isNotice) body.substringBefore("\n\nComente para pedir uma análise").substringBefore("\n\nAviso informativo.") else body
+    val actionName get() = when (action.lowercase()) {
+        "plan" -> if (category == "LinkedIn") "Alteração de perfil" else "Plano"
+        "edit" -> "Edição de arquivos"
+        "commit" -> "Registro local"
+        "push" -> "Envio ao repositório"
+        "pr" -> "Pedido de integração"
+        "deploy" -> "Implantação"
+        "publish" -> "Publicação"
+        "review" -> "Revisão"
+        else -> "Solicitação"
+    }
+    val effect get() = when (action.lowercase()) {
+        "plan" -> if (category == "LinkedIn") "Autoriza a alteração de perfil descrita." else "Autoriza apenas o plano descrito. Os arquivos ficam intactos."
+        "edit" -> "Permite editar os arquivos descritos. Registrar ou enviar exige outra autorização."
+        "commit" -> "Permite registrar a versão localmente, sem enviá-la ao repositório remoto."
+        "push" -> "Permite enviar as alterações ao repositório remoto. Automações do destino podem iniciar."
+        "pr" -> "Permite abrir um pedido de integração. A aprovação não inclui mesclar o código."
+        "deploy" -> "Permite instalar a versão no ambiente indicado."
+        "publish" -> "Autoriza publicar esta versão no destino indicado."
+        else -> "Autoriza somente a solicitação descrita nesta versão."
+    }
+
     val canDecide: Boolean
-        get() = status.equals("pending", ignoreCase = true)
+        get() = !isNotice && status.equals("pending", ignoreCase = true)
 
     val isPublishAction: Boolean
-        get() = action.equals("publish", ignoreCase = true)
+        get() = !isNotice && action.equals("publish", ignoreCase = true)
 
     val isGitAction: Boolean
-        get() = action.lowercase() in setOf("plan", "edit", "commit", "push", "pr", "deploy")
+        get() = !isNotice && !(category == "LinkedIn" && action == "plan") && action.lowercase() in setOf("plan", "edit", "commit", "push", "pr", "deploy")
 
     val isSensitiveAction: Boolean
         get() = action.lowercase() in setOf("publish", "push", "pr", "deploy")

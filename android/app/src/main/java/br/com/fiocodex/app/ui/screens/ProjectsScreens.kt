@@ -54,7 +54,7 @@ fun ProjectsHubScreen(
     onOpenNewRequest: () -> Unit
 ) {
     val p = FioTheme.palette
-    val projectItems = uiState.appState.items.filter { !it.category.equals("LinkedIn", ignoreCase = true) }
+    val projectItems = uiState.appState.items.filter { !it.isNotice && !it.category.equals("LinkedIn", ignoreCase = true) }
     val projectNames = remember(uiState.appState.categories, projectItems) {
         val fromCats = uiState.appState.categories
             .filter { it.parent.equals("Projetos", ignoreCase = true) && !it.archived }
@@ -69,7 +69,7 @@ fun ProjectsHubScreen(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         items(projectNames, key = { it }) { projectName ->
-            val itemsInProject = projectItems.filter { it.subcategory.equals(projectName, ignoreCase = true) }
+            val itemsInProject = projectItems.filter { !it.isNotice && it.subcategory.equals(projectName, ignoreCase = true) }
             val doneCount = itemsInProject.count { it.status.lowercase() in setOf("approved", "done") }
             val pendingGates = itemsInProject.count { it.canDecide && it.isGitAction }
             val branch = itemsInProject.firstOrNull { !it.branch.isNullOrBlank() }?.branch ?: "main"
@@ -89,7 +89,7 @@ fun ProjectsHubScreen(
                         modifier = Modifier.weight(1f)
                     )
                     StatusBadge(
-                        label = if (pendingGates > 0) "$pendingGates gate(s)" else "Estável",
+                        label = if (pendingGates > 0) "$pendingGates autorização(ões)" else "Estável",
                         textColor = if (pendingGates > 0) p.warn else p.proj,
                         backgroundColor = if (pendingGates > 0) p.warnBg else p.projSoft
                     )
@@ -112,7 +112,7 @@ fun ProjectsHubScreen(
                     }
                 }
                 Text(
-                    text = "$doneCount/${itemsInProject.size} concluídas · $pendingGates gates Git pendentes",
+                    text = "$doneCount/${itemsInProject.size} concluídas · $pendingGates autorizações pendentes",
                     color = p.textSec,
                     fontSize = 12.sp
                 )
@@ -152,7 +152,7 @@ fun ProjectDetailScreen(
 ) {
     val p = FioTheme.palette
     val items = remember(uiState.appState.items, projectName) {
-        uiState.appState.items.filter { it.subcategory.equals(projectName, ignoreCase = true) }
+        uiState.appState.items.filter { !it.isNotice && it.subcategory.equals(projectName, ignoreCase = true) }
     }
 
     LazyColumn(
@@ -163,8 +163,8 @@ fun ProjectDetailScreen(
         item {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 item { FilterChipPill("Tarefas (${items.size})", selected = true, onClick = {}) }
-                item { FilterChipPill("Git Plano/Commit", selected = false, onClick = onOpenGitLocal) }
-                item { FilterChipPill("Push/PR/Deploy", selected = false, onClick = onOpenGitRemote) }
+                item { FilterChipPill("Alterações locais", selected = false, onClick = onOpenGitLocal) }
+                item { FilterChipPill("Envio e implantação", selected = false, onClick = onOpenGitRemote) }
             }
         }
 
@@ -182,7 +182,7 @@ fun ProjectDetailScreen(
             items(items, key = { it.id }) { item ->
                 val (stLbl, stCol, stBg) = statusColors(item.status, p)
                 DemandCard(
-                    categoryLabel = "AÇÃO: ${item.action.uppercase()} · ${item.branch ?: "local"}",
+                    categoryLabel = "AÇÃO: ${item.actionName} · ${item.branch ?: "local"}",
                     categoryColor = p.proj,
                     statusLabel = stLbl,
                     statusColor = stCol,
@@ -239,11 +239,12 @@ fun TaskThreadScreen(
                 FioCard(backgroundColor = p.subtle) {
                     Text(item.title, color = p.text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     Text(
-                        text = "Branch: ${item.branch ?: "local"} · Ação: ${item.action.uppercase()} · ${item.versionLabel} (${item.shortDigest})",
+                        text = if (item.isNotice) "Aviso informativo" else "Branch: ${item.branch ?: "local"} · Ação: ${item.actionName} · ${item.versionLabel} (${item.shortDigest})",
                         color = p.textSec,
                         fontSize = 11.5.sp
                     )
-                    Text(item.body, color = p.text, fontSize = 12.5.sp)
+                    Text(item.summaryText, color = p.text, fontSize = 12.5.sp)
+                    if (item.isFailure && item.noticeActive) Text("Enviar pede análise. Uma nova tentativa exige autorização separada.", color = p.textSec)
                 }
             }
 
@@ -285,7 +286,7 @@ fun TaskThreadScreen(
                 item {
                     val isRemote = item.action.lowercase() in setOf("push", "pr", "deploy")
                     FioButton(
-                        text = "Revisar gates Git desta tarefa",
+                        text = "Revisar autorizações desta tarefa",
                         onClick = { onOpenGitGates(item.subcategory, isRemote) },
                         style = FioButtonStyle.SUCCESS,
                         modifier = Modifier.fillMaxWidth()
@@ -294,7 +295,7 @@ fun TaskThreadScreen(
             }
         }
 
-        Surface(
+        if (!item.isNotice || (item.isFailure && item.noticeActive)) Surface(
             color = p.surface,
             border = BorderStroke(1.dp, p.border)
         ) {
@@ -367,14 +368,14 @@ fun GitGatesScreen(
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 item {
                     FilterChipPill(
-                        label = "1/2 · Plano · Edição · Commit",
+                        label = "Alterações locais",
                         selected = !remoteStage,
                         onClick = { remoteStage = false }
                     )
                 }
                 item {
                     FilterChipPill(
-                        label = "2/2 · Push · PR · Deploy",
+                        label = "Envio e implantação",
                         selected = remoteStage,
                         onClick = { remoteStage = true }
                     )
@@ -388,7 +389,7 @@ fun GitGatesScreen(
                     text = if (remoteStage) {
                         "Ações remotas exigem confirmação individual e biometria"
                     } else {
-                        "Cada ação Git é independente: aprovar plano ou edição nunca faz commit nem push"
+                        "Cada autorização vale apenas para a etapa descrita. Confira o destino e a versão antes de confirmar."
                     },
                     color = p.text,
                     fontSize = 12.sp,
@@ -401,7 +402,7 @@ fun GitGatesScreen(
             item {
                 FioCard {
                     Text(
-                        text = "Nenhum gate Git nesta etapa.",
+                        text = "Nenhuma autorização nesta etapa.",
                         color = p.textSec,
                         fontSize = 12.5.sp
                     )
@@ -418,7 +419,7 @@ fun GitGatesScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "GATE · ${item.action.uppercase()} · ${item.subcategory}",
+                            text = "${item.actionName} · ${item.subcategory}",
                             color = p.proj,
                             fontSize = 10.5.sp,
                             fontWeight = FontWeight.Bold,
@@ -428,6 +429,8 @@ fun GitGatesScreen(
                     }
                     Text(item.title, color = p.text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     Text(item.body, color = p.textSec, fontSize = 12.sp)
+                    Text(item.effect, color = p.text, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    item.target?.takeIf { it.isNotBlank() }?.let { Text("Destino · $it", color = p.textSec) }
                     Text(
                         text = "Branch: ${item.branch ?: "-"} · ${item.versionLabel} · ${item.shortDigest}",
                         color = p.textTri,
@@ -447,7 +450,7 @@ fun GitGatesScreen(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         FioButton(
-                            text = "Aprovar ${item.action}",
+                            text = "Autorizar ${item.actionName.lowercase()}",
                             onClick = { approveTarget = item },
                             style = FioButtonStyle.SUCCESS,
                             enabled = canDecide && !uiState.isSubmitting,

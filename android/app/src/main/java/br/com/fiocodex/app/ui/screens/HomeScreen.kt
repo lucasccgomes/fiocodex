@@ -41,10 +41,11 @@ import br.com.fiocodex.app.ui.theme.FioTheme
 @Composable
 fun HomeScreen(
     uiState: FioCodexUiState,
+    onNotices: () -> Unit,
     onOpenTasks: () -> Unit,
     onOpenSearch: () -> Unit,
     onOpenLinkedIn: () -> Unit,
-    onOpenGitGates: () -> Unit,
+    onAuthorizations: () -> Unit,
     onOpenItem: (WorkItem) -> Unit,
     onOpenNewRequest: () -> Unit,
     onOpenCategories: () -> Unit,
@@ -54,7 +55,7 @@ fun HomeScreen(
 ) {
     val p = FioTheme.palette
     val pendingPublish = uiState.appState.items.filter { it.canDecide && it.isPublishAction }
-    val pendingGit = uiState.appState.items.filter { it.canDecide && it.isGitAction }
+    val authorizations = uiState.appState.items.filter { it.canDecide && !it.isPublishAction }
     val pendingAll = uiState.appState.items.filter { it.canDecide }
 
     LazyColumn(
@@ -107,6 +108,7 @@ fun HomeScreen(
         }
 
         item { TaskSummary(uiState, onOpenTasks) }
+        item { NoticeSummary(uiState.appState.items, onNotices) }
 
         item {
             Row(
@@ -124,41 +126,42 @@ fun HomeScreen(
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "Para aprovar",
+                        text = "Publicações",
                         color = p.text,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "Syncra Web & Dia a Dia",
+                        text = "Aguardando decisão",
                         color = p.textSec,
                         fontSize = 11.sp
                     )
                 }
                 FioCard(
                     modifier = Modifier.weight(1f),
-                    onClick = onOpenGitGates
+                    onClick = onAuthorizations
                 ) {
                     Text(
-                        text = "${pendingGit.size}",
+                        text = "${authorizations.size}",
                         color = p.proj,
                         fontSize = 24.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "Gates Git",
+                        text = "Autorizações",
                         color = p.text,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "Plano · Commit · PR",
+                        text = "Por ação",
                         color = p.textSec,
                         fontSize = 11.sp
                     )
                 }
             }
         }
+
 
         item {
             Row(
@@ -212,7 +215,7 @@ fun HomeScreen(
                     statusColor = stCol,
                     statusBg = stBg,
                     title = item.title,
-                    meta = "${item.versionLabel} · ${item.shortDigest} · ação: ${item.action}",
+                    meta = "${item.actionName} · ${item.versionLabel}",
                     cta = "Revisar →",
                     onClick = { onOpenItem(item) }
                 )

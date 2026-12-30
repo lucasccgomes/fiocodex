@@ -101,6 +101,15 @@ class FioCodexApiClient(
         executeRequest(request, isSensitiveMutation = false)
     }
 
+    suspend fun organize(baseUrl: String, token: String, id: String, operation: String) {
+        val request = Request.Builder()
+            .url("${normalizeBaseUrl(baseUrl)}/v1/items/${encodePathSegment(id)}/notice/${encodePathSegment(operation)}")
+            .post("{}".toRequestBody(jsonMediaType))
+            .header("Authorization", "Bearer $token")
+            .build()
+        executeRequest(request, isSensitiveMutation = false)
+    }
+
     suspend fun sendMessage(baseUrl: String, token: String, itemId: String, messageBody: String) {
         val normalized = normalizeBaseUrl(baseUrl)
         val encodedId = encodePathSegment(itemId)

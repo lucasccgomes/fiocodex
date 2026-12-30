@@ -29,7 +29,7 @@ object NotificationHelper {
             },
             NotificationChannel(
                 CHANNEL_PROJECTS,
-                "Gates Git e Projetos",
+                "Autorizações de desenvolvimento",
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
                 description = "Alertas de plano, edição, commit, push, PR e deploy."
