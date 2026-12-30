@@ -1,6 +1,7 @@
 """Read-only projection of schedule and delivery records for paired devices."""
 
 import json
+from task_details import details
 import time
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -79,6 +80,7 @@ def project(t, d, now, offline, paused):
         reason=why,
         approval=approval,
         itemId=aid,
+        **details(t, d, state),
     )
 
 
@@ -101,17 +103,29 @@ def agenda(c, paused):
         int(d["at"]): d
         for d in c.execute(
             """
-        select extract(epoch from d.starts)::bigint as at, d.item_id, d.result, d.reserved_at, i.title, i.status,
-            exists(select 1 from delivery_retries r join deliveries x on x.item_id=r.replacement
-                   where r.original=d.item_id and x.result is not null) as recovered
+        select extract(epoch from d.starts)::bigint as at, d.item_id,
+            coalesce(x.result,d.result) as result, d.reserved_at, i.title, i.status,i.subcategory,
+            extract(epoch from coalesce(x.reserved_at,d.reserved_at))::bigint as started,
+            extract(epoch from (select max(e.created_at) from events e
+                where e.item_id=coalesce(x.item_id,d.item_id) and e.kind='done'))::bigint as finished,
+            x.result is not null as recovered, extract(epoch from x.starts)::bigint as replacement_at
         from deliveries d join items i on i.id=d.item_id
+        left join lateral (select z.* from delivery_retries r join deliveries z on z.item_id=r.replacement
+            where r.original=d.item_id and z.result is not null order by z.starts desc limit 1) x on true
         where d.kind='daily' and d.starts>=to_timestamp(%s) and d.starts<to_timestamp(%s)
     """,
             (start, stop),
         )
     }
     rows = []
-    for t in snapshot["tasks"] if snapshot else []:
+    scheduled = snapshot["tasks"] if snapshot else []
+    refs = [t["reportRef"] for t in scheduled if t.get("reportRef")]
+    reports = {d["ref"]:str(d["item_id"]) for d in c.execute(
+        "select ref,item_id from deliveries where kind='notice' and ref=any(%s)", (refs,)
+    )} if refs else {}
+    for t in scheduled:
+        if t.get("reportRef") in reports:
+            t["reportId"] = reports[t["reportRef"]]
         if not start <= t["at"] < stop:
             continue
         d = daily.pop(t["at"], None) if t.get("publication") else None
@@ -128,9 +142,10 @@ def agenda(c, paused):
         )
     for retry in c.execute("""
         select extract(epoch from d.starts)::bigint as at, extract(epoch from d.expires)::bigint as deadline,
-               d.item_id, d.result, d.reserved_at, i.title, i.status
+               d.item_id, d.result, d.reserved_at, i.title, i.status, orig.subcategory,
+               extract(epoch from d.reserved_at)::bigint as started
         from delivery_retries r join deliveries d on d.item_id=r.replacement
-        join items i on i.id=d.item_id where d.starts>=to_timestamp(%s) and d.starts<to_timestamp(%s)
+        join items orig on orig.id=r.original join items i on i.id=d.item_id where d.starts>=to_timestamp(%s) and d.starts<to_timestamp(%s)
         and d.result is null and i.status not in ('expired','cancelled','rejected')
     """, (start, stop)):
         rows.append(project(dict(at=retry["at"], expires=retry["deadline"], publication=True),

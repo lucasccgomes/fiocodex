@@ -35,7 +35,21 @@ data class ScheduledTask(
     val state: String,
     val approval: String,
     val reason: String = "",
-    val itemId: String? = null
+    val itemId: String? = null,
+    val occurrenceId: String = "",
+    val publication: Boolean = false,
+    val category: String = "",
+    val summary: String = "",
+    val result: String = "",
+    val startedAt: Long? = null,
+    val finishedAt: Long? = null,
+    val publishedUrl: String = "",
+    val recovered: Boolean = false,
+    val environment: String = "",
+    val recurrence: String = "",
+    val reportId: String? = null,
+    val originalAt: Long? = null,
+    val replacementAt: Long? = null
 )
 
 @Serializable

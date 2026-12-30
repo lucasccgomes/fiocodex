@@ -13,3 +13,13 @@ Para usar o monitor privado, monte o diretório de exportação em `/agenda` som
 A janela cobre até sete dias anteriores e 32 dias a partir de hoje, conforme os registros existentes. Após quatro minutos sem atualização a API sinaliza agenda parcial. O Linux aparece indisponível após três minutos sem sinal, se o servidor ainda estiver atualizando a agenda.
 
 O arquivo [tarefas.js](../design/tarefas.js) contém o protótipo editável do Gemini com dados fictícios para os dois temas. Execute o corpo dentro de uma função assíncrona em uma página vazia.
+
+## Execução e resultados a partir da versão 0.2.17
+
+Toque em qualquer cartão da agenda para conferir objetivo, ambiente, periodicidade, prazo e horários registrados em Brasília. A duração depende dos dois horários reais. A barra indica a quantidade de ocorrências concluídas no conjunto filtrado. Uma ocorrência em execução não recebe um percentual estimado. Use a busca para localizar tarefas, categorias, diagnósticos e resultados. Em Anteriores, o resumo destaca falhas e prazos perdidos. O filtro Relatórios localiza entregas com resultado ou relatório vinculado.
+
+O botão PDF salva o resumo em um local escolhido no aparelho. Compartilhar abre o seletor do Android. Confira o conteúdo antes de compartilhá-lo. A tela de detalhes só consulta a agenda. Qualquer decisão continua na revisão original.
+
+A API preserva os campos existentes e acrescenta metadados opcionais. Cada ocorrência tem um identificador, objetivo, categoria editorial e, quando disponíveis, início, fim, resultado, relatório e link confirmado. O monitor aceita startedAt e finishedAt em segundos Unix, recurrence, environment, occurrenceId e outcome. O vínculo reportRef identifica um aviso já existente. A agenda não transporta o histórico do chat. A janela de dados é limitada e pode ser parcial.
+
+No monitor compatível, o encerramento done com --result recebe pela entrada padrão um resumo de até 500 caracteres. Registre somente o trabalho verificável e o próximo passo, sem material privado ou credenciais. Os encerramentos antigos continuam válidos. Relatórios e publicações mantêm seus próprios fluxos. Rotinas sem resultado detalhado mostram explicitamente essa ausência.

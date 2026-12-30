@@ -89,3 +89,29 @@ class AgendaTest(unittest.TestCase):
         delivery["recovered"] = True
         row = project(task, delivery, 300, False, False)
         self.assertEqual((row["state"], row["approval"]), ("completed", "approved"))
+
+
+class TaskDetailsTest(unittest.TestCase):
+    def test_result_only_after_confirmation(self):
+        from task_details import details
+        d = dict(item_id='item', result='Confirmada https://www.linkedin.com/posts/exemplo_123?tracking=1')
+        t = dict(at=5,publication=True)
+        self.assertFalse(details(t,d,'uncertain')['publishedUrl'])
+        self.assertEqual(details(t,d,'completed')['publishedUrl'],'https://www.linkedin.com/posts/exemplo_123')
+        self.assertFalse(details(dict(at=5),d,'completed')['publishedUrl'])
+
+    def test_reject_unrelated_links(self):
+        from task_details import post_url
+        for url in ['https://linkedin.com.example.org/posts/text','https://linkedin.com@site.org/posts/text','https://linkedin.com/in/person','https://linkedin.com:123/posts/x']:
+            self.assertFalse(post_url(url))
+
+    def test_details_do_not_guess_missing_history(self):
+        from task_details import details
+        t=dict(at=5, name="Nova rotina", prompt="private", outcome="Resultado")
+        row=details(t,None,"completed")
+        self.assertIsNone(row["startedAt"])
+        self.assertIsNone(row["finishedAt"])
+        self.assertEqual(row["summary"],"")
+        self.assertNotIn("private",str(row))
+        self.assertEqual(row["result"],"Resultado")
+        self.assertNotEqual(row['occurrenceId'],details(dict(t,at=6),None,"completed")['occurrenceId'])

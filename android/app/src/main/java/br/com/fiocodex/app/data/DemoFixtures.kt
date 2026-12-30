@@ -7,6 +7,8 @@ object DemoFixtures {
     const val DEMO_HOST = "demo.codex.local.example"
 
     fun initialState(): AppStateResponse = AppStateResponse(
+        scheduleOnline = true,
+        tasks = demoAgenda(),
         items = listOf(
             WorkItem(
                 id = "item-syncra-14-v1",
@@ -342,4 +344,24 @@ object DemoFixtures {
 
     fun nowIso(): String = Instant.now().toString()
     fun randomShortHash(): String = UUID.randomUUID().toString().replace("-", "").take(12)
+}
+
+private fun demoAgenda(): List<ScheduledTask> {
+    val day = java.time.LocalDate.now(java.time.ZoneId.of("America/Sao_Paulo"))
+        .atStartOfDay(java.time.ZoneId.of("America/Sao_Paulo")).toEpochSecond()
+    val at = day+9*3600
+    return listOf(
+        ScheduledTask(at-3600, at-1800, "Revisão semanal", "completed", "none",
+            summary="Analisar o funcionamento do app.", result="Três sugestões foram reunidas no relatório semanal.",
+            startedAt=at-3590, finishedAt=at-3490, environment="Linux", recurrence="Semanal"),
+        ScheduledTask(at,at+1800,"Como reduzimos 40% do retrabalho","completed","approved",
+            itemId="item-syncra-12-ok",publication=true,category="Syncra Web",summary="Publicar o texto aprovado no LinkedIn.",
+            result="Publicação confirmada no perfil de demonstração.",startedAt=at+6,finishedAt=at+85),
+        ScheduledTask(at+14400,at+16200,"Sincronização em tempo real sem ruído","scheduled","pending",
+            itemId="item-syncra-14-v2",publication=true,category="Syncra Web",summary="Publicar após a revisão do conteúdo."),
+        ScheduledTask(at+36000,at+37800,"Diário de engenharia","scheduled","approved",
+            itemId="item-dia-17-ok",publication=true,category="Dia a Dia",summary="Publicar a versão aprovada."),
+        ScheduledTask(day+86400,day+87000,"Conferência do servidor","scheduled","none",
+            summary="Verificar a disponibilidade dos serviços.",environment="Servidor")
+    )
 }
